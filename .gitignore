@@ -1,0 +1,39 @@
+# Node
+frontend/node_modules/
+frontend/dist/
+node_modules/
+*.log
+
+# Java / Maven
+backend/target/
+target/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Claude Code (reglages locaux propres a la machine)
+.claude/settings.local.json
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Secrets / certificats (filet de securite)
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+secrets.*
+credentials.json
+application-local.properties
+application-local.yml
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

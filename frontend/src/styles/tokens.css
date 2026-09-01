@@ -1,0 +1,106 @@
+/* Jetons de design — une seule source pour les couleurs, rayons, ombres et rythme. */
+:root {
+  color-scheme: light dark;
+
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Manrope', var(--font-sans);
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Surfaces */
+  --bg: #f2f5f2;
+  --bg-accent: #e9efe9;
+  --surface: #ffffff;
+  --surface-muted: #f7faf7;
+  --surface-inset: #f1f5f1;
+  --overlay: rgba(15, 34, 27, 0.45);
+
+  /* Texte */
+  --text: #16302a;
+  --text-strong: #0d221d;
+  --text-muted: #5f7a70;
+  --text-subtle: #8aa096;
+  --text-inverse: #f4faf6;
+
+  /* Traits */
+  --border: #dde6df;
+  --border-strong: #c6d5cb;
+  --ring: rgba(31, 114, 91, 0.28);
+
+  /* Marque */
+  --brand: #1f725b;
+  --brand-strong: #175a48;
+  --brand-soft: #e6f2ec;
+  --brand-contrast: #ffffff;
+  --accent: #c08a2e;
+  --accent-soft: #fbf1de;
+
+  /* États */
+  --success: #2f7d54;
+  --success-soft: #e5f4ea;
+  --warning: #b26a1c;
+  --warning-soft: #fcf0e0;
+  --danger: #b4402a;
+  --danger-soft: #fceee9;
+  --info: #3a6ea8;
+  --info-soft: #e9f1fa;
+  --violet: #6d5aba;
+  --violet-soft: #eeebfa;
+
+  /* Formes */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 1px 2px rgba(16, 40, 32, 0.06);
+  --shadow-md: 0 8px 24px rgba(16, 40, 32, 0.07);
+  --shadow-lg: 0 24px 60px rgba(13, 34, 27, 0.18);
+
+  --sidebar-width: 254px;
+  --sidebar-width-compact: 76px;
+  --topbar-height: 68px;
+  --page-gutter: 32px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1614;
+    --bg-accent: #12201c;
+    --surface: #16211e;
+    --surface-muted: #1b2723;
+    --surface-inset: #101a17;
+    --overlay: rgba(4, 12, 9, 0.66);
+
+    --text: #dfeae4;
+    --text-strong: #f2f8f4;
+    --text-muted: #97ada4;
+    --text-subtle: #7a9189;
+    --text-inverse: #0d221d;
+
+    --border: #253430;
+    --border-strong: #33463f;
+    --ring: rgba(90, 190, 155, 0.35);
+
+    --brand: #4aa886;
+    --brand-strong: #62c09d;
+    --brand-soft: #16342a;
+    --brand-contrast: #06120e;
+    --accent: #d8a854;
+    --accent-soft: #2e2617;
+
+    --success: #5cb684;
+    --success-soft: #16311f;
+    --warning: #d59a4e;
+    --warning-soft: #322414;
+    --danger: #e0705a;
+    --danger-soft: #341c17;
+    --info: #74a5da;
+    --info-soft: #14273a;
+    --violet: #a08fe0;
+    --violet-soft: #221d38;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
+    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+  }
+}
