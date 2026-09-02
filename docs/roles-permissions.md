@@ -9,7 +9,7 @@ séparation.
 | Rôle | Site | Rôle métier |
 | --- | --- | --- |
 | `ADMINISTRATEUR` | les deux | Direction. Accès complet, seul habilité à gérer les comptes et les rôles. |
-| `RESPONSABLE_PRODUCTION` | usine | Pilote la production et les stocks. **Aucun accès aux ventes ni aux chiffres financiers.** |
+| `RESPONSABLE_PRODUCTION` | usine | Saisit les réceptions, compose les lots, pilote la production et les stocks. **Aucun accès aux ventes ni à la comptabilité.** |
 | `COMPTABLE` | siège | Achats, ventes et comptabilité. Aucune saisie de production. |
 
 ## Matrice des permissions
@@ -19,10 +19,11 @@ séparation.
 | `DASHBOARD_VIEW` — tableau de bord opérationnel | ✔ | ✔ | ✔ |
 | `DASHBOARD_FINANCE` — CA, achats, charges, résultat | ✔ | — | ✔ |
 | `LOTS_VIEW` — lots et traçabilité | ✔ | ✔ | ✔ |
+| `LOTS_COMPOSE` — mise en lots des réceptions | ✔ | ✔ | — |
 | `PRODUCTION_MANAGE` — saisie des traitements | ✔ | ✔ | — |
 | `STOCK_VIEW` — stock produits et chimique | ✔ | ✔ | ✔ |
 | `STOCK_CHEMICALS_MANAGE` — entrées de stock chimique | ✔ | ✔ | — |
-| `PURCHASES_VIEW` / `PURCHASES_MANAGE` — achats et montants fournisseurs | ✔ | — | ✔ |
+| `PURCHASES_VIEW` / `PURCHASES_MANAGE` — achats et montants fournisseurs | ✔ | ✔ | ✔ |
 | `SALES_VIEW` / `SALES_MANAGE` — ventes clients | ✔ | — | ✔ |
 | `ACCOUNTING_VIEW` / `ACCOUNTING_MANAGE` — journal et charges | ✔ | — | ✔ |
 | `USERS_MANAGE` — comptes et rôles | ✔ | — | — |
@@ -32,11 +33,15 @@ séparation.
 L'isolement n'est pas cosmétique : le serveur refuse les requêtes correspondantes.
 
 - `GET`/`POST /api/sales/**` → **403**
-- `GET`/`POST /api/purchases/**` → **403** — les montants fournisseurs sont une donnée financière
+- `GET /api/receptions` → **200** — reliquats disponibles pour la mise en lots
 - `/api/accounting/**` → **403**
 - `/api/users/**` → **403**
-- `GET /api/dashboard` → **200**, mais `finance` vaut `null` : les montants ne sont ni calculés ni
-  transmis, ils ne transitent donc jamais par le navigateur.
+- `GET /api/dashboard` → **200**, mais `finance` vaut `null` : aucun montant en dinars n'apparaît sur
+  son tableau de bord. Les chiffres ne sont ni calculés ni transmis.
+
+> Les achats sont en revanche **accessibles au responsable production, montants compris** : c'est un
+> choix explicite, l'écran Achats appartenant au groupe Usine. Le cloisonnement financier ne porte
+> donc plus que sur les ventes, la comptabilité et les indicateurs du tableau de bord.
 
 Le lot reste visible pour la production (`LotResponse` n'expose ni `purchaseAmount` ni prix), ce qui
 lui permet de travailler sans jamais voir la valeur commerciale du lot.

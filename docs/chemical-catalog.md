@@ -1,4 +1,4 @@
-# Catalogue chimique LeatherFactoryERP
+# Catalogue chimique LeatherFactory ERP
 
 Le catalogue couvre les 11 étapes communiquées pour la tannerie : dessalage/trempage, épilage/pelanage, déchaulage/confitage, dégraissage, picklage, tannage, neutralisation, retannage, teinture, nourriture/graissage et finissage de surface.
 

@@ -13,11 +13,17 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Fiche de production d'une étape. Elle se remplit en deux temps :
+ * les paramètres d'entrée à l'ouverture ({@link TreatmentStatus#EN_COURS}), les résultats
+ * une fois le foulon terminé ({@link TreatmentStatus#TERMINE}), éventuellement bien plus tard.
+ */
 @Entity
 @Table(name = "treatment_records")
 public class TreatmentRecord {
@@ -31,26 +37,42 @@ public class TreatmentRecord {
     @Enumerated(EnumType.STRING) @Column(name = "stage", nullable = false)
     private TreatmentStage stage;
 
+    @Enumerated(EnumType.STRING) @Column(name = "status", nullable = false, length = 20)
+    private TreatmentStatus status;
+
     @Column(name = "started_at", nullable = false)
     private LocalDateTime startedAt;
 
-    @Column(name = "completed_at", nullable = false)
+    /** Fin prévue, calculée à l'ouverture. Sert au déclenchement des notifications. */
+    @Column(name = "expected_end_at", nullable = false)
+    private LocalDateTime expectedEndAt;
+
+    /** Fin réelle, renseignée à la saisie des résultats. */
+    @Column(name = "completed_at")
     private LocalDateTime completedAt;
+
+    @Column(name = "results_recorded_at")
+    private Instant resultsRecordedAt;
 
     @Column(name = "operator_name", nullable = false)
     private String operatorName;
 
-    @Column(name = "drum_number", nullable = false)
+    /** Foulon employé ; nul en Finition, qui travaille à l'outil. */
+    @Column(name = "drum_number")
     private String drumNumber;
+
+    /** Outil de finition ; nul pour la Rivière et le Routanage. */
+    @Column(name = "tool_name", length = 120)
+    private String toolName;
 
     @Column(name = "input_pieces", nullable = false)
     private int inputPieces;
 
-    @Column(name = "output_pieces", nullable = false)
-    private int outputPieces;
+    @Column(name = "output_pieces")
+    private Integer outputPieces;
 
-    @Column(name = "waste_pieces", nullable = false)
-    private int wastePieces;
+    @Column(name = "waste_pieces")
+    private Integer wastePieces;
 
     @Column(name = "water_volume_litres", nullable = false, precision = 14, scale = 3)
     private BigDecimal waterVolumeLitres;
@@ -85,124 +107,92 @@ public class TreatmentRecord {
     protected TreatmentRecord() {
     }
 
+    /** Ouvre la fiche avec les seuls paramètres connus au lancement du traitement. */
     public TreatmentRecord(
             Lot lot,
             TreatmentStage stage,
             LocalDateTime startedAt,
-            LocalDateTime completedAt,
+            int treatmentMinutes,
             String operatorName,
             String drumNumber,
+            String toolName,
             int inputPieces,
-            int outputPieces,
-            int wastePieces,
             BigDecimal waterVolumeLitres,
             BigDecimal temperatureStartC,
-            BigDecimal temperatureEndC,
             BigDecimal phStart,
-            BigDecimal phEnd,
             BigDecimal inputKilograms,
             String notes
     ) {
         this.lot = lot;
         this.stage = stage;
+        this.status = TreatmentStatus.EN_COURS;
         this.startedAt = startedAt;
-        this.completedAt = completedAt;
+        this.treatmentMinutes = treatmentMinutes;
+        this.expectedEndAt = startedAt.plusMinutes(treatmentMinutes);
         this.operatorName = operatorName;
         this.drumNumber = drumNumber;
+        this.toolName = toolName;
         this.inputPieces = inputPieces;
-        this.outputPieces = outputPieces;
-        this.wastePieces = wastePieces;
         this.waterVolumeLitres = waterVolumeLitres;
         this.temperatureStartC = temperatureStartC;
-        this.temperatureEndC = temperatureEndC;
         this.phStart = phStart;
-        this.phEnd = phEnd;
-        this.treatmentMinutes = Math.toIntExact(java.time.Duration.between(startedAt, completedAt).toMinutes());
         this.inputKilograms = inputKilograms;
         this.notes = notes;
     }
 
-    public UUID getId() {
-        return id;
+    /** Referme la fiche avec les résultats du foulon. */
+    public void recordResults(
+            int outputPieces,
+            int wastePieces,
+            BigDecimal temperatureEndC,
+            BigDecimal phEnd,
+            LocalDateTime completedAt,
+            String notes
+    ) {
+        if (status == TreatmentStatus.TERMINE) {
+            throw new IllegalArgumentException("Les résultats de cette fiche ont déjà été enregistrés.");
+        }
+        if (outputPieces + wastePieces != inputPieces) {
+            throw new IllegalArgumentException("Sortie et pertes doivent correspondre exactement à la quantité entrante.");
+        }
+        this.outputPieces = outputPieces;
+        this.wastePieces = wastePieces;
+        this.temperatureEndC = temperatureEndC;
+        this.phEnd = phEnd;
+        this.completedAt = completedAt == null ? expectedEndAt : completedAt;
+        this.resultsRecordedAt = Instant.now();
+        this.status = TreatmentStatus.TERMINE;
+        if (notes != null && !notes.isBlank()) {
+            this.notes = notes;
+        }
     }
 
-    public TreatmentStage getStage() {
-        return stage;
-    }
+    public boolean isPending() { return status == TreatmentStatus.EN_COURS; }
 
-    public LocalDateTime getStartedAt() {
-        return startedAt;
-    }
-
-    public LocalDateTime getCompletedAt() {
-        return completedAt;
-    }
-
-    public String getOperatorName() {
-        return operatorName;
-    }
-
-    public String getDrumNumber() {
-        return drumNumber;
-    }
-
-    public int getInputPieces() {
-        return inputPieces;
-    }
-
-    public int getOutputPieces() {
-        return outputPieces;
-    }
-
-    public int getWastePieces() {
-        return wastePieces;
-    }
-
-    public BigDecimal getWaterVolumeLitres() {
-        return waterVolumeLitres;
-    }
-
-    public BigDecimal getTemperatureStartC() {
-        return temperatureStartC;
-    }
-
-    public BigDecimal getTemperatureEndC() {
-        return temperatureEndC;
-    }
-
-    public BigDecimal getPhStart() {
-        return phStart;
-    }
-
-    public BigDecimal getPhEnd() {
-        return phEnd;
-    }
-
-    public int getTreatmentMinutes() {
-        return treatmentMinutes;
-    }
-
-    public BigDecimal getInputKilograms() {
-        return inputKilograms;
-    }
-
-    public String getChemicalFormula() {
-        return chemicalFormula;
-    }
-
-    public void setChemicalFormula(String chemicalFormula) {
-        this.chemicalFormula = chemicalFormula;
-    }
-
-    public String getNotes() {
-        return notes;
-    }
-
-    public List<ChemicalUsage> getChemicalUsages() {
-        return List.copyOf(chemicalUsages);
-    }
-
-    public void addChemicalUsage(ChemicalUsage chemicalUsage) {
-        chemicalUsages.add(chemicalUsage);
-    }
+    public UUID getId() { return id; }
+    public Lot getLot() { return lot; }
+    public TreatmentStage getStage() { return stage; }
+    public TreatmentStatus getStatus() { return status; }
+    public LocalDateTime getStartedAt() { return startedAt; }
+    public LocalDateTime getExpectedEndAt() { return expectedEndAt; }
+    public LocalDateTime getCompletedAt() { return completedAt; }
+    public Instant getResultsRecordedAt() { return resultsRecordedAt; }
+    public String getOperatorName() { return operatorName; }
+    public String getDrumNumber() { return drumNumber; }
+    public String getToolName() { return toolName; }
+    public int getInputPieces() { return inputPieces; }
+    public Integer getOutputPieces() { return outputPieces; }
+    public Integer getWastePieces() { return wastePieces; }
+    public BigDecimal getWaterVolumeLitres() { return waterVolumeLitres; }
+    public BigDecimal getTemperatureStartC() { return temperatureStartC; }
+    public BigDecimal getTemperatureEndC() { return temperatureEndC; }
+    public BigDecimal getPhStart() { return phStart; }
+    public BigDecimal getPhEnd() { return phEnd; }
+    public int getTreatmentMinutes() { return treatmentMinutes; }
+    public BigDecimal getInputKilograms() { return inputKilograms; }
+    public String getChemicalFormula() { return chemicalFormula; }
+    public void setChemicalFormula(String chemicalFormula) { this.chemicalFormula = chemicalFormula; }
+    public String getNotes() { return notes; }
+    public List<ChemicalUsage> getChemicalUsages() { return List.copyOf(chemicalUsages); }
+    public void addChemicalUsage(ChemicalUsage chemicalUsage) { chemicalUsages.add(chemicalUsage); }
 }

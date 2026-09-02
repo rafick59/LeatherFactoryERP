@@ -32,8 +32,19 @@ public class LotQualityBalance {
     public int getPieces(){return pieces;} 
     public BigDecimal getKilograms(){return kilograms;} 
     public BigDecimal getSquareFeet(){return squareFeet;}
-    public void moveTo(ProductStage newStage, 
-        ProductType newType){this.stage=newStage;this.productType=newType;}
+    public void moveTo(ProductStage newStage, ProductType newType){
+        this.stage = newStage;
+        this.productType = newType;
+    }
+
+    /** La surface évolue à chaque étape du travail humide : elle est redéclarée en sortie. */
+    public void updateSquareFeet(BigDecimal newSquareFeet){
+        if (newSquareFeet == null || newSquareFeet.signum() <= 0) {
+            throw new IllegalArgumentException(
+                    "La surface de sortie est obligatoire pour la qualité " + quality.name() + ".");
+        }
+        this.squareFeet = newSquareFeet;
+    }
     public void sell(BigDecimal quantity, SaleUnit unit){
         switch(unit){
             case PIECE -> { int q=quantity.intValueExact(); if(q>pieces) throw new IllegalArgumentException("Stock insuffisant."); pieces-=q; }

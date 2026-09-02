@@ -2,16 +2,18 @@ import { useState } from 'react'
 import { Icon } from '../components/Icon'
 import { EmptyState } from '../components/ui'
 import { formatDateTime } from '../lib/format'
+import { useEscapeKey } from '../lib/useEscapeKey'
 import type { AppNotification } from '../types/domain'
 import type { ScreenId } from './navigation'
 
 export function NotificationBell({ notifications, onNavigate }: {
   notifications: AppNotification[]
-  onNavigate: (screen: ScreenId) => void
+  onNavigate: (screen: ScreenId, sheetId?: string) => void
 }) {
   const [open, setOpen] = useState(false)
   const [read, setRead] = useState<Set<string>>(new Set())
   const unread = notifications.filter(notification => !read.has(notification.id))
+  useEscapeKey(() => setOpen(false), open)
 
   const markRead = (id: string) => setRead(current => new Set([...current, id]))
 
@@ -46,7 +48,12 @@ export function NotificationBell({ notifications, onNavigate }: {
               onClick={() => {
                 markRead(notification.id)
                 setOpen(false)
-                onNavigate(notification.destination === 'CHEMICALS' ? 'stocks' : 'lots')
+                // Une fiche à compléter ramène directement sur l'atelier, sur la bonne fiche.
+                if (notification.destination === 'TREATMENT_SHEET') {
+                  onNavigate('production', notification.targetId ?? undefined)
+                } else {
+                  onNavigate(notification.destination === 'CHEMICALS' ? 'stocks' : 'lots')
+                }
               }}
             >
               <span className={notification.severity === 'WARNING' ? 'notification-mark warning' : 'notification-mark'}>

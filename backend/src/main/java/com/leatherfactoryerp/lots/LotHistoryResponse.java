@@ -11,13 +11,16 @@ public record LotHistoryResponse(
 ) {
     public record TreatmentHistory(
             String stage,
+            String status,
             LocalDateTime startedAt,
+            LocalDateTime expectedEndAt,
             LocalDateTime completedAt,
             String operatorName,
             String drumNumber,
+            String toolName,
             int inputPieces,
-            int outputPieces,
-            int wastePieces,
+            Integer outputPieces,
+            Integer wastePieces,
             BigDecimal waterVolumeLitres,
             BigDecimal temperatureStartC,
             BigDecimal temperatureEndC,

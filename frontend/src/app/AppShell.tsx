@@ -1,10 +1,12 @@
 import { Fragment, useMemo, useState } from 'react'
+import { BrandMark } from '../components/BrandMark'
 import { Icon } from '../components/Icon'
 import { ErrorBanner } from '../components/ui'
 import { initials } from '../lib/format'
 import { ProfileDrawer } from '../features/auth/ProfileDrawer'
 import { AccountingPage } from '../features/accounting/AccountingPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
+import { BatchingPage } from '../features/batching/BatchingPage'
 import { LotsPage } from '../features/lots/LotsPage'
 import { ProductionPage } from '../features/production/ProductionPage'
 import { PurchasesPage } from '../features/purchases/PurchasesPage'
@@ -12,14 +14,18 @@ import { SalesPage } from '../features/sales/SalesPage'
 import { StocksPage } from '../features/stocks/StocksPage'
 import { UsersPage } from '../features/users/UsersPage'
 import { NotificationBell } from './NotificationBell'
+import { ThemeToggle } from './ThemeToggle'
 import { useSession } from './SessionContext'
 import { useWorkspace } from './WorkspaceContext'
 import { visibleNavigation } from './navigation'
 import type { ScreenId } from './navigation'
 
-const SCREENS: Record<ScreenId, () => React.JSX.Element> = {
+export interface ScreenProps { focusSheetId?: string | null; onFocusHandled?: () => void }
+
+const SCREENS: Record<ScreenId, (props: ScreenProps) => React.JSX.Element> = {
   dashboard: DashboardPage,
   lots: LotsPage,
+  batching: BatchingPage,
   production: ProductionPage,
   stocks: StocksPage,
   purchases: PurchasesPage,
@@ -34,6 +40,7 @@ export function AppShell() {
   const entries = useMemo(() => visibleNavigation(user.permissions), [user.permissions])
   const [screen, setScreen] = useState<ScreenId>(entries[0]?.id ?? 'dashboard')
   const [profileOpen, setProfileOpen] = useState(false)
+  const [focusSheetId, setFocusSheetId] = useState<string | null>(null)
 
   const active = entries.find(entry => entry.id === screen) ?? entries[0]
   const Screen = active ? SCREENS[active.id] : null
@@ -43,10 +50,10 @@ export function AppShell() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark"><Icon name="lots" size={20} /></div>
+          <BrandMark size={38} />
           <div className="brand-name">
-            <span className="eyebrow">ERP tannerie</span>
-            <strong>LeatherFactoryERP</strong>
+            <span className="eyebrow">LeatherFactory ERP</span>
+            <strong>Mégisserie North Africa</strong>
           </div>
         </div>
 
@@ -91,7 +98,11 @@ export function AppShell() {
             >
               <Icon name="refresh" size={16} />
             </button>
-            <NotificationBell notifications={workspace.notifications} onNavigate={setScreen} />
+            <ThemeToggle />
+            <NotificationBell
+              notifications={workspace.notifications}
+              onNavigate={(target, sheetId) => { setScreen(target); setFocusSheetId(sheetId ?? null) }}
+            />
             <button type="button" className="profile-button" onClick={() => setProfileOpen(true)}>
               <span className="avatar">{initials(user.fullName)}</span>
               <span className="profile-identity">
@@ -111,7 +122,7 @@ export function AppShell() {
         <main className="page">
           {active && <p className="muted" style={{ fontSize: 13 }}>{active.description}</p>}
           {workspace.error && <ErrorBanner message={workspace.error} />}
-          {Screen && <Screen />}
+          {Screen && <Screen focusSheetId={focusSheetId} onFocusHandled={() => setFocusSheetId(null)} />}
         </main>
       </div>
 

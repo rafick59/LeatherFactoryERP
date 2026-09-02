@@ -22,16 +22,21 @@
 }
 
 .brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px; }
+/* Le symbole est un SVG qui porte son propre fond et ses coins arrondis (rx 15 sur
+   une boîte de 64, soit 23.4 %) : la règle ne gère plus que l'ombre portée. */
 .brand-mark {
-  width: 38px; height: 38px; flex: 0 0 38px;
-  display: grid; place-items: center;
-  border-radius: var(--radius-md);
-  background: linear-gradient(140deg, var(--brand), var(--brand-strong));
-  color: var(--brand-contrast);
+  flex: none;
+  display: block;
+  border-radius: 23.4%;
   box-shadow: var(--shadow-sm);
 }
 .brand-name { display: grid; min-width: 0; }
-.brand-name strong { font-family: var(--font-display); font-size: 15px; font-weight: 800; color: var(--text-strong); }
+/* « Mégisserie North Africa » passe sur deux lignes dans la barre : interligne resserré
+   pour que la raison sociale reste un bloc, aligné sur la hauteur du symbole. */
+.brand-name strong {
+  font-family: var(--font-display); font-size: 15px; font-weight: 800; line-height: 1.2;
+  color: var(--text-strong);
+}
 
 .eyebrow {
   display: block;

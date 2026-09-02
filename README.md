@@ -1,4 +1,4 @@
-# LeatherFactoryERP — ERP de tannerie
+# LeatherFactory ERP — Mégisserie North Africa (MNA)
 
 ERP de gestion d'une tannerie qui achète des peaux brutes (bovins, ovins, caprins) et les vend en
 cuir fini. L'application couvre les deux sites de l'entreprise : l'**usine**, où les peaux sont
@@ -11,9 +11,9 @@ Développé avec **Spring Boot + React/TypeScript** sur **PostgreSQL**.
 | Module | Contenu |
 | --- | --- |
 | **Utilisateurs et rôles** | Comptes, rôles, permissions appliquées côté serveur |
-| **Production** | Réception → Rivière → Routanage → Finition, traçabilité complète par lot |
+| **Production** | Mise en lots → Rivière → Routanage → Finition. Fiche de production en deux temps, imprimable en PDF |
 | **Stock** | Peaux brutes, Wet Blue, cuir routané, cuir fini, produits chimiques |
-| **Achats / Ventes** | Réceptions fournisseurs, ventes clients par lot et par qualité |
+| **Achats / Ventes** | Réceptions fournisseurs autonomes, ventes clients par lot et par qualité |
 | **Comptabilité** | Journal, charges d'exploitation, marge et compte de résultat |
 
 ## Rôles
@@ -21,7 +21,7 @@ Développé avec **Spring Boot + React/TypeScript** sur **PostgreSQL**.
 | Rôle | Périmètre |
 | --- | --- |
 | `ADMINISTRATEUR` | Accès complet ; seul habilité à gérer les comptes et les rôles |
-| `RESPONSABLE_PRODUCTION` | Usine : production, lots, stocks. **Aucun accès aux ventes, aux achats, à la comptabilité ni aux chiffres financiers du tableau de bord** |
+| `RESPONSABLE_PRODUCTION` | Usine : achats, mise en lots, production, stocks. **Aucun accès aux ventes, à la comptabilité ni aux indicateurs financiers du tableau de bord** |
 | `COMPTABLE` | Siège : achats, ventes, comptabilité. Aucune saisie de production |
 
 Le cloisonnement est appliqué par le serveur, pas seulement dans l'interface : les endpoints
@@ -59,16 +59,22 @@ Installation détaillée et dépannage : [setup.md](setup.md).
 ## Flux métier
 
 ```text
-Achat fournisseur → Lot reçu → Rivière → Wet Blue ─┬─→ Vente
-                                                   └─→ Routanage → Finition → Vente
+Achat (plusieurs qualités) ─┐
+                            ├─→ Mise en lots → Lot → Rivière → Wet Blue ─┬─→ Vente
+Achat (plusieurs qualités) ─┘                                            └─→ Routanage → Finition → Vente
 ```
+
+Un achat porte **une ligne par qualité**, chacune avec sa quantité et son prix. Une ligne peut être
+**répartie sur plusieurs lots**, et un lot ne regroupe que des peaux de **même espèce et même
+qualité**. La mise en lots est l'étape qui sépare la réception de la production.
 
 La Rivière produit le Wet Blue et lui attribue une qualité **ABC**, **D** ou **E**. Il n'existe
 aucune étape séparée de mise à l'eau : elle fait partie de la Rivière. Le Wet Blue peut être vendu
 immédiatement ou poursuivre vers le Routanage.
 
 Les étapes sont strictement ordonnées côté serveur : ni Routanage sans Rivière, ni Finition sans
-Routanage, ni double saisie d'une même étape.
+Routanage. La Rivière et le Routanage passent au foulon et ne s'enregistrent qu'une fois ; la
+**Finition travaille à l'outil et se répète**, chaque passage ayant son opérateur et son outil.
 
 ## API
 
@@ -83,6 +89,14 @@ GET    /api/users/roles                  POST   /api/chemicals
 POST   /api/users                        POST   /api/chemicals/{id}/stock
 PUT    /api/users/{id}                   GET    /api/purchases
 PUT    /api/users/{id}/status            POST   /api/purchases
+                                         GET    /api/receptions
+                                         POST   /api/lots
+                                         GET    /api/lots/{id}/composition
+                                         GET    /api/lots/{id}/dossier.pdf
+                                         GET    /api/treatments/pending
+                                         GET    /api/treatments/{id}
+                                         GET    /api/treatments/{id}/sheet.pdf
+                                         PUT    /api/treatments/{id}/results
 PUT    /api/users/{id}/password          GET    /api/sales
 GET    /api/dashboard                    POST   /api/sales
 GET    /api/notifications                GET    /api/accounting/summary
@@ -105,3 +119,12 @@ JDK 25 · PostgreSQL 18 · Node.js 24+ · npm
 - Un rôle se définit par ses permissions dans `auth/UserRole` — c'est le seul endroit à modifier pour
   ajouter un rôle ou déplacer un droit.
 - La qualité métier est strictement `ABC`, `D` ou `E`.
+- Un achat porte une ligne par qualité ; une ligne peut alimenter plusieurs lots.
+- Un lot ne regroupe que des peaux de **même espèce et même qualité d'achat**.
+- Le nombre de peaux est saisi à l'achat pour **toutes** les espèces, bovin compris.
+- La sortie Rivière exige la surface en **pi²** pour toutes les espèces, saisie manuellement.
+- Aux étapes suivantes, la surface d'entrée est héritée de l'étape précédente et la surface de sortie
+  est saisie par qualité.
+- Le poids est relevé à l'achat pour toutes les espèces ; seule la facturation diffère.
+- Une fiche de production s'ouvre au lancement du foulon et se referme à la saisie des résultats ;
+  le lot ne franchit l'étape qu'à ce second temps.

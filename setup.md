@@ -1,6 +1,6 @@
-# Installation et configuration — LeatherFactoryERP
+# Installation et configuration — LeatherFactory ERP
 
-Guide d'installation et de démarrage de l'application **LeatherFactoryERP**, l'ERP de la tannerie.
+Guide d'installation et de démarrage de l'application **LeatherFactory ERP**, l'ERP de Mégisserie North Africa (MNA).
 
 ## 1. Architecture
 
@@ -139,11 +139,24 @@ Connecté en administrateur, ouvrez **Utilisateurs & rôles** et créez :
 - un compte `COMPTABLE` pour le siège administratif.
 
 Le rôle détermine les écrans visibles **et** les API autorisées. Un responsable production n'a accès
-ni aux ventes, ni aux achats, ni à la comptabilité, ni aux indicateurs financiers du tableau de bord
-— ces montants ne sont même pas calculés par le serveur pour lui. Voir
+ni aux ventes, ni à la comptabilité, ni aux indicateurs financiers du tableau de bord — ces montants
+ne sont même pas calculés par le serveur pour lui. Il accède en revanche aux achats. Voir
 [docs/roles-permissions.md](docs/roles-permissions.md).
 
-## 8. Structure du projet
+## 8. Jeu de démonstration
+
+Pour remplir une base neuve avec des données cohérentes — réceptions multi-qualités, lots composés de
+plusieurs achats, chaîne de production complète, finitions répétées, ventes et charges :
+
+```powershell
+python scripts\donnees_demonstration.py
+```
+
+Le script passe uniquement par l'API : chaque règle métier est donc réellement appliquée. Il ajoute
+des données sans rien supprimer ; l'en-tête du fichier indique comment vider les tables
+d'exploitation au préalable.
+
+## 9. Structure du projet
 
 ```text
 leather_factory/
@@ -156,10 +169,12 @@ leather_factory/
 └── setup.md
 ```
 
-## 9. Workflow métier
+## 10. Workflow métier
 
 ```text
-Achat / Réception
+Achat / Réception  (une ligne par qualité, prix par qualité)
+       ↓
+  Mise en lots     (même espèce, même qualité ; une ligne peut servir plusieurs lots)
        ↓
     Lot reçu
        ↓
@@ -176,10 +191,13 @@ Vente     Routanage
            Vente
 ```
 
-La **mise à l'eau n'est pas une étape séparée** : elle est intégrée à la Rivière. Le Wet Blue issu de
+La **mise en lots** regroupe tout ou partie d'une ou plusieurs réceptions en un lot de production ;
+c'est le lot qui traverse ensuite la chaîne. Chaque étape ouvre une **fiche de production**
+imprimable, complétée par ses résultats une fois le foulon terminé. La **mise à l'eau n'est pas une étape séparée** : elle est intégrée à la
+Rivière. Le Wet Blue issu de
 la Rivière peut être vendu directement ou poursuivre vers le Routanage.
 
-## 10. Commandes quotidiennes
+## 11. Commandes quotidiennes
 
 | Action | Commande |
 | --- | --- |
@@ -190,7 +208,7 @@ la Rivière peut être vendu directement ou poursuivre vers le Routanage.
 | Build frontend | `cd frontend; npm run build` |
 | Lint frontend | `cd frontend; npm run lint` |
 
-## 11. Dépannage
+## 12. Dépannage
 
 ### PostgreSQL n'est pas trouvé
 
@@ -238,7 +256,7 @@ Unblock-File .\scripts\start_application.ps1
 Unblock-File .\scripts\setup_database.ps1
 ```
 
-## 12. Qualité métier
+## 13. Qualité métier
 
 La qualité est strictement limitée à **ABC**, **D** et **E**. Les anciennes valeurs `A`, `B` et `C`
 sont fusionnées en `ABC` par la migration `V9`, appliquée automatiquement au démarrage.

@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Badge, Card, CardHeader, EmptyState, ErrorBanner, Field, Kpi, LoadingBlock } from '../../components/ui'
+import { Badge, Card, CardHeader, EmptyState, ErrorBanner, Kpi, LoadingBlock } from '../../components/ui'
+import { Field, Form, FormAlert, FormFooter, FormGrid, FormSection, Select } from '../../components/form'
 import { Icon } from '../../components/Icon'
 import { useSession } from '../../app/SessionContext'
 import { useToast } from '../../app/ToastContext'
 import { erpApi } from '../../lib/api'
 import { formatDate, formatMonth, money, toDateInput } from '../../lib/format'
 import { useResource } from '../../lib/useResource'
+import { useSubmit } from '../../lib/useSubmit'
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from '../../types/domain'
 import type { AccountingSummary, Expense, ExpenseCategory, LedgerEntry } from '../../types/domain'
 
@@ -34,7 +35,7 @@ export function AccountingPage() {
           description="Le journal et le compte de résultat sont recalculés sur la période choisie."
         />
         <div className="card-body">
-          <div className="field-row cols-3">
+          <FormGrid cols={3}>
             <Field label="Du">
               <input type="date" value={from} max={to} onChange={event => setFrom(event.target.value)} />
             </Field>
@@ -42,7 +43,7 @@ export function AccountingPage() {
               <input type="date" value={to} min={from} onChange={event => setTo(event.target.value)} />
             </Field>
             <Field label="Raccourcis">
-              <select
+              <Select
                 value=""
                 onChange={event => {
                   const now = new Date()
@@ -56,9 +57,9 @@ export function AccountingPage() {
                 <option value="month">Mois en cours</option>
                 <option value="quarter">3 derniers mois</option>
                 <option value="year">Année en cours</option>
-              </select>
+              </Select>
             </Field>
-          </div>
+          </FormGrid>
         </div>
       </Card>
 
@@ -245,80 +246,73 @@ function ExpenseSection({ expenses, loading, onChanged }: {
   const [amount, setAmount] = useState('')
   const [expenseDate, setExpenseDate] = useState(() => toDateInput(new Date()))
   const [notes, setNotes] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [removalError, setRemovalError] = useState('')
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      await erpApi.createExpense({ label: label.trim(), category, amount: Number(amount), expenseDate, notes: notes.trim() })
-      setLabel('')
-      setAmount('')
-      setNotes('')
-      await onChanged('Charge enregistrée.')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Échec de l’enregistrement.')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { busy, formError, errorFor, submit } = useSubmit(async () => {
+    await erpApi.createExpense({ label: label.trim(), category, amount: Number(amount), expenseDate, notes: notes.trim() })
+    setLabel('')
+    setAmount('')
+    setNotes('')
+    await onChanged('Charge enregistrée.')
+  }, 'Échec de l’enregistrement.')
 
   const remove = async (expense: Expense) => {
+    setRemovalError('')
     try {
       await erpApi.deleteExpense(expense.id)
       await onChanged('Charge supprimée.')
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Échec de la suppression.')
+      setRemovalError(cause instanceof Error ? cause.message : 'Échec de la suppression.')
     }
   }
 
   return (
     <section className="grid-aside">
       <Card>
-        <CardHeader
-          eyebrow="Saisie" title="Nouvelle charge"
-          description="Salaires, énergie, maintenance et autres charges d’exploitation."
-        />
-        <form className="form card-body" onSubmit={submit}>
-          <Field label="Libellé">
-            <input required value={label} onChange={event => setLabel(event.target.value)} />
-          </Field>
-          <div className="field-row">
-            <Field label="Catégorie">
-              <select value={category} onChange={event => setCategory(event.target.value as ExpenseCategory)}>
-                {EXPENSE_CATEGORIES.map(item => (
-                  <option key={item} value={item}>{EXPENSE_CATEGORY_LABELS[item]}</option>
-                ))}
-              </select>
+        <CardHeader eyebrow="Saisie" title="Nouvelle charge" />
+        <Form onSubmit={submit}>
+          <FormSection title="Charge" description="Salaires, énergie, maintenance et autres charges d’exploitation.">
+            <Field label="Libellé" required error={errorFor('label')}>
+              <input required value={label} onChange={event => setLabel(event.target.value)} />
             </Field>
-            <Field label="Montant (DT)">
+            <FormGrid>
+              <Field label="Catégorie" required error={errorFor('category')}>
+                <Select value={category} onChange={event => setCategory(event.target.value as ExpenseCategory)}>
+                  {EXPENSE_CATEGORIES.map(item => (
+                    <option key={item} value={item}>{EXPENSE_CATEGORY_LABELS[item]}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Montant (DT)" required error={errorFor('amount')}>
+                <input
+                  required type="number" min="0.001" step="any" placeholder="0,000" value={amount}
+                  onChange={event => setAmount(event.target.value)}
+                />
+              </Field>
+            </FormGrid>
+            <Field label="Date" required error={errorFor('expenseDate')}>
               <input
-                required type="number" min="0.001" step="0.001" value={amount}
-                onChange={event => setAmount(event.target.value)}
+                required type="date" max={toDateInput(new Date())} value={expenseDate}
+                onChange={event => setExpenseDate(event.target.value)}
               />
             </Field>
-          </div>
-          <Field label="Date">
-            <input
-              required type="date" max={toDateInput(new Date())} value={expenseDate}
-              onChange={event => setExpenseDate(event.target.value)}
-            />
-          </Field>
-          <Field label="Notes">
-            <textarea rows={2} value={notes} onChange={event => setNotes(event.target.value)} />
-          </Field>
-          {error && <p className="form-error">{error}</p>}
-          <div className="form-actions">
+            <Field label="Notes" hint="Facultatif : référence de facture, précision de contexte.">
+              <textarea rows={2} value={notes} onChange={event => setNotes(event.target.value)} />
+            </Field>
+          </FormSection>
+
+          {formError && <FormAlert message={formError} />}
+
+          <FormFooter>
             <button className="btn btn-primary" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer la charge'}</button>
-          </div>
-        </form>
+          </FormFooter>
+        </Form>
       </Card>
 
       <Card>
         <CardHeader eyebrow="Historique" title="Charges de la période" />
         <div className="card-body">
+          {removalError && <FormAlert message={removalError} />}
           {loading ? <LoadingBlock /> : expenses.length === 0 ? (
             <EmptyState description="Aucune charge sur la période sélectionnée." />
           ) : (

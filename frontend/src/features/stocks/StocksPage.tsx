@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import type { FormEvent } from 'react'
-import { Badge, Card, CardHeader, Drawer, EmptyState, Field, LoadingBlock } from '../../components/ui'
+import { Badge, Card, CardHeader, Drawer, EmptyState, LoadingBlock } from '../../components/ui'
+import { Field, Form, FormAlert, FormFooter, FormSection, Select } from '../../components/form'
 import { Icon } from '../../components/Icon'
 import { useSession } from '../../app/SessionContext'
 import { useToast } from '../../app/ToastContext'
@@ -8,6 +8,7 @@ import { useWorkspace } from '../../app/WorkspaceContext'
 import { erpApi } from '../../lib/api'
 import { decimal } from '../../lib/format'
 import { useResource } from '../../lib/useResource'
+import { useSubmit } from '../../lib/useSubmit'
 import {
   CHEMICAL_STAGES, CHEMICAL_STAGE_LABELS, PRODUCT_TYPE_LABELS, STAGE_LABELS,
 } from '../../types/domain'
@@ -159,55 +160,46 @@ export function StocksPage() {
 function CatalogDrawer({ onClose, onAdded }: { onClose: () => void; onAdded: (name: string) => Promise<void> }) {
   const catalog = useResource<CatalogEntry[]>(() => erpApi.chemicalCatalog())
   const [name, setName] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+
+  const { busy, formError, errorFor, submit } = useSubmit(async () => {
+    await erpApi.createChemical(name)
+    await onAdded(name)
+  }, 'Échec de l’ajout.')
 
   const available = (catalog.data ?? []).filter(entry => !entry.inStock)
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      await erpApi.createChemical(name)
-      await onAdded(name)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Échec de l’ajout.')
-    } finally {
-      setBusy(false)
-    }
-  }
 
   return (
     <Drawer
       eyebrow="Catalogue chimique" title="Nouveau produit"
-      subtitle="Chaque produit du catalogue démarre à 150 kg, seuil d’alerte 20 kg."
+      subtitle="Seuls les produits du catalogue de la tannerie peuvent être ajoutés."
       onClose={onClose}
     >
       {catalog.loading ? <LoadingBlock /> : (
-        <form className="form" onSubmit={submit}>
-          <Field label="Produit du catalogue">
-            <select required autoFocus value={name} onChange={event => setName(event.target.value)}>
-              <option value="">Choisir…</option>
-              {available.map(entry => (
-                <option key={entry.id} value={entry.name}>
-                  {entry.name} — {entry.family}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <dl className="readonly-grid">
-            <dt>Stock initial</dt><dd>150 kg</dd>
-            <dt>Seuil minimum</dt><dd>20 kg</dd>
-          </dl>
-          {error && <p className="form-error">{error}</p>}
-          <div className="form-actions">
+        <Form bleed onSubmit={submit}>
+          <FormSection title="Produit" description="Chaque produit démarre à 150 kg, avec un seuil d’alerte à 20 kg.">
+            <Field label="Produit du catalogue" required error={errorFor('name')}>
+              <Select required autoFocus value={name} onChange={event => setName(event.target.value)}>
+                <option value="">Choisir…</option>
+                {available.map(entry => (
+                  <option key={entry.id} value={entry.name}>{entry.name} — {entry.family}</option>
+                ))}
+              </Select>
+            </Field>
+            <dl className="readonly-grid">
+              <dt>Stock initial</dt><dd>150 kg</dd>
+              <dt>Seuil minimum</dt><dd>20 kg</dd>
+            </dl>
+          </FormSection>
+
+          {formError && <FormAlert message={formError} />}
+
+          <FormFooter>
             <button type="button" className="btn btn-secondary" onClick={onClose}>Annuler</button>
             <button className="btn btn-primary" disabled={busy || !name}>
               {busy ? 'Ajout…' : 'Ajouter au stock'}
             </button>
-          </div>
-        </form>
+          </FormFooter>
+        </Form>
       )}
     </Drawer>
   )
@@ -218,22 +210,11 @@ function ReplenishDrawer({ chemical, onClose, onAdded }: {
 }) {
   const [quantity, setQuantity] = useState('')
   const [reason, setReason] = useState('Réception fournisseur')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      await erpApi.addChemicalStock(chemical.id, Number(quantity), reason)
-      await onAdded()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Échec de l’entrée de stock.')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { busy, formError, errorFor, submit } = useSubmit(async () => {
+    await erpApi.addChemicalStock(chemical.id, Number(quantity), reason)
+    await onAdded()
+  }, 'Échec de l’entrée de stock.')
 
   return (
     <Drawer
@@ -241,22 +222,26 @@ function ReplenishDrawer({ chemical, onClose, onAdded }: {
       subtitle={`Stock actuel : ${decimal(chemical.stock)} ${chemical.unit}`}
       onClose={onClose}
     >
-      <form className="form" onSubmit={submit}>
-        <Field label={`Quantité (${chemical.unit})`}>
-          <input
-            required autoFocus type="number" min="0.001" step="0.001" value={quantity}
-            onChange={event => setQuantity(event.target.value)}
-          />
-        </Field>
-        <Field label="Motif">
-          <input required value={reason} onChange={event => setReason(event.target.value)} />
-        </Field>
-        {error && <p className="form-error">{error}</p>}
-        <div className="form-actions">
+      <Form bleed onSubmit={submit}>
+        <FormSection title="Entrée de stock" description="Le mouvement est tracé dans l’historique du produit.">
+          <Field label={`Quantité (${chemical.unit})`} required error={errorFor('quantity')}>
+            <input
+              required autoFocus type="number" min="0.001" step="any" placeholder="0,000" value={quantity}
+              onChange={event => setQuantity(event.target.value)}
+            />
+          </Field>
+          <Field label="Motif" required error={errorFor('reason')}>
+            <input required value={reason} onChange={event => setReason(event.target.value)} />
+          </Field>
+        </FormSection>
+
+        {formError && <FormAlert message={formError} />}
+
+        <FormFooter note={Number(quantity) > 0 ? `Nouveau stock : ${decimal(chemical.stock + Number(quantity))} ${chemical.unit}` : undefined}>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Annuler</button>
           <button className="btn btn-primary" disabled={busy}>{busy ? 'Ajout…' : 'Ajouter le stock'}</button>
-        </div>
-      </form>
+        </FormFooter>
+      </Form>
     </Drawer>
   )
 }

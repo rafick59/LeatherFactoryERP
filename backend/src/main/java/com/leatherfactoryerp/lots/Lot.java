@@ -149,6 +149,10 @@ public class Lot {
         balances.add(balance);
     }
 
+    public void setDrumNumber(String drumNumber) {
+        this.drumNumber = drumNumber;
+    }
+
     public void advanceTo(LotStatus newStatus, String newDrumNumber) {
         this.status = newStatus;
         this.drumNumber = newDrumNumber;

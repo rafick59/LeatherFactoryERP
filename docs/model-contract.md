@@ -6,7 +6,19 @@ Le schéma PostgreSQL géré par Flyway, les entités Spring Boot, les DTO REST 
 
 ## Flux de production
 
-`RECU → RIVIERE → ROUTANAGE → FINI`
+`ACHATS → MISE EN LOTS → RECU → RIVIERE → ROUTANAGE → FINI`
+
+Un achat porte une ligne par qualité (`purchase_lines`), chacune avec sa quantité et son prix. Une
+ligne se répartit sur un ou plusieurs lots via `lot_allocations` ; un lot ne regroupe que des peaux de
+même espèce et de même qualité. Le nombre de peaux est saisi à l'achat pour toutes les espèces, y
+compris le bovin facturé au kilogramme.
+
+Une fiche de production (`treatment_records`) est `EN_COURS` tant que ses résultats ne sont pas
+saisis ; le lot ne franchit l'étape qu'au passage en `TERMINE`.
+
+La Rivière et le Routanage passent au foulon (`drum_number`) et ne s'enregistrent qu'une fois par
+lot. La Finition travaille à l'outil (`tool_name`, sans foulon) et se répète : plusieurs fiches de
+finition peuvent coexister pour un même lot, chacune avec son opérateur et son outil.
 
 Il n'existe pas d'étape séparée « Mise à l'eau ».
 
@@ -14,6 +26,12 @@ Il n'existe pas d'étape séparée « Mise à l'eau ».
 
 La sortie de **Rivière** est un produit intermédiaire **Wet Blue**.
 Chaque stock Wet Blue possède une classe qualité obligatoire : **ABC, D ou E**.
+Chaque ligne de qualité porte obligatoirement une surface en **pi²**, quelle que soit l'espèce :
+c'est la mesure qui suit le produit jusqu'à la vente. Elle est redéclarée à la sortie de chaque
+étape, la surface d'entrée étant celle de l'étape précédente.
+
+Le nombre de peaux et la surface sont indépendants : **une peau ne vaut pas un pied carré**, et
+aucune conversion implicite n'existe entre les deux.
 
 Après la Rivière, deux possibilités existent :
 

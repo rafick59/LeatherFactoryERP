@@ -62,8 +62,10 @@
   --page-gutter: 32px;
 }
 
+/* Trois états de thème : "auto" suit le système, sinon data-theme tranche.
+   Les mêmes variables sont redéfinies dans les deux cas, jamais ailleurs. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #0e1614;
     --bg-accent: #12201c;
     --surface: #16211e;
@@ -104,3 +106,47 @@
     --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
   }
 }
+
+:root[data-theme='dark'] {
+    --bg: #0e1614;
+    --bg-accent: #12201c;
+    --surface: #16211e;
+    --surface-muted: #1b2723;
+    --surface-inset: #101a17;
+    --overlay: rgba(4, 12, 9, 0.66);
+
+    --text: #dfeae4;
+    --text-strong: #f2f8f4;
+    --text-muted: #97ada4;
+    --text-subtle: #7a9189;
+    --text-inverse: #0d221d;
+
+    --border: #253430;
+    --border-strong: #33463f;
+    --ring: rgba(90, 190, 155, 0.35);
+
+    --brand: #4aa886;
+    --brand-strong: #62c09d;
+    --brand-soft: #16342a;
+    --brand-contrast: #06120e;
+    --accent: #d8a854;
+    --accent-soft: #2e2617;
+
+    --success: #5cb684;
+    --success-soft: #16311f;
+    --warning: #d59a4e;
+    --warning-soft: #322414;
+    --danger: #e0705a;
+    --danger-soft: #341c17;
+    --info: #74a5da;
+    --info-soft: #14273a;
+    --violet: #a08fe0;
+    --violet-soft: #221d38;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.36);
+    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }

@@ -11,7 +11,10 @@ public enum UserRole {
     /** Usine : pilote la production et les stocks, sans aucune donnée commerciale ni financière. */
     RESPONSABLE_PRODUCTION("Responsable production", Set.of(
             Permission.DASHBOARD_VIEW,
+            Permission.PURCHASES_VIEW,
+            Permission.PURCHASES_MANAGE,
             Permission.LOTS_VIEW,
+            Permission.LOTS_COMPOSE,
             Permission.PRODUCTION_MANAGE,
             Permission.STOCK_VIEW,
             Permission.STOCK_CHEMICALS_MANAGE)),

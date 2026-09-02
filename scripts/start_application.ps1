@@ -10,14 +10,14 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $backend = Join-Path $root "backend"
 
-Write-Host "=== LeatherFactoryERP ===" -ForegroundColor Cyan
+Write-Host "=== LeatherFactory ERP - Megisserie North Africa (MNA) ===" -ForegroundColor Cyan
 
 # PostgreSQL est un service Windows externe : le démarrer s'il est installé mais arrêté.
 $postgresServices = @(Get-Service -ErrorAction SilentlyContinue | Where-Object {
   $_.Name -like "postgresql-x64-*" -or $_.DisplayName -like "PostgreSQL Server *"
 })
 if ($postgresServices.Count -eq 0) {
-  throw "Aucun service PostgreSQL trouvé. Installez PostgreSQL avant de lancer LeatherFactoryERP."
+  throw "Aucun service PostgreSQL trouvé. Installez PostgreSQL avant de lancer LeatherFactory ERP."
 }
 
 $postgresService = $postgresServices | Select-Object -First 1
@@ -73,6 +73,6 @@ if (-not $env:DATABASE_PASSWORD) { $env:DATABASE_PASSWORD = "leather_admin" }
 Remove-Item Env:SPRING_FLYWAY_ENABLED -ErrorAction SilentlyContinue
 
 Set-Location $backend
-Write-Host "Démarrage de LeatherFactoryERP..." -ForegroundColor Green
+Write-Host "Démarrage de LeatherFactory ERP..." -ForegroundColor Green
 & .\mvnw.cmd spring-boot:run
 exit $LASTEXITCODE

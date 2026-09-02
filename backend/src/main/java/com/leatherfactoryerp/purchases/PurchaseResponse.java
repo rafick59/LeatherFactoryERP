@@ -4,24 +4,40 @@ import com.leatherfactoryerp.lots.HideKind;
 import com.leatherfactoryerp.lots.PurchaseQuality;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.function.ToIntFunction;
 
 public record PurchaseResponse(
-        String lotId,
+        String id,
         String supplier,
         HideKind kind,
-        PurchaseQuality quality,
         LocalDate date,
-        BigDecimal kilograms,
-        int pieces,
-        BigDecimal unitPrice,
-        BigDecimal totalAmount
+        int totalPieces,
+        BigDecimal totalKilograms,
+        BigDecimal totalAmount,
+        List<LineResponse> lines
 ) {
-    public static PurchaseResponse from(com.leatherfactoryerp.lots.Lot lot) {
-        boolean bovin = lot.getHideKind().isBovin();
-        BigDecimal quantity = bovin ? lot.getReceivedWeightKg() : BigDecimal.valueOf(lot.getReceivedPieces());
-        BigDecimal unitPrice = quantity.signum() == 0 ? BigDecimal.ZERO : lot.getPurchaseAmount().divide(quantity, 6, java.math.RoundingMode.HALF_UP);
+    public record LineResponse(
+            String id,
+            PurchaseQuality quality,
+            int pieces,
+            BigDecimal kilograms,
+            BigDecimal unitPrice,
+            BigDecimal totalAmount,
+            int allocatedPieces,
+            int remainingPieces
+    ) {}
+
+    /** {@code allocatedPieces} indique combien de peaux de la ligne sont déjà parties en lot. */
+    public static PurchaseResponse from(Purchase purchase, ToIntFunction<PurchaseLine> allocatedPieces) {
+        var lines = purchase.getLines().stream().map(line -> {
+            int allocated = allocatedPieces.applyAsInt(line);
+            return new LineResponse(
+                    line.getId().toString(), line.getQuality(), line.getPieces(), line.getKilograms(),
+                    line.getUnitPrice(), line.getTotalAmount(), allocated, line.getPieces() - allocated);
+        }).toList();
         return new PurchaseResponse(
-                lot.getId(), lot.getSupplierName(), lot.getHideKind(), lot.getPurchaseQuality(), lot.getReceptionDate(),
-                lot.getReceivedWeightKg(), lot.getReceivedPieces(), unitPrice, lot.getPurchaseAmount());
+                purchase.getId(), purchase.getSupplierName(), purchase.getHideKind(), purchase.getPurchaseDate(),
+                purchase.totalPieces(), purchase.totalKilograms(), purchase.getTotalAmount(), lines);
     }
 }

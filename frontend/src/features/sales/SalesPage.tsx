@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Badge, Card, CardHeader, EmptyState, Field, LoadingBlock } from '../../components/ui'
+import { Badge, Card, CardHeader, EmptyState, LoadingBlock } from '../../components/ui'
+import { Field, Form, FormAlert, FormFooter, FormGrid, FormSection, ReadOnlyValue, Select } from '../../components/form'
 import { useSession } from '../../app/SessionContext'
 import { useToast } from '../../app/ToastContext'
 import { useWorkspace } from '../../app/WorkspaceContext'
 import { erpApi } from '../../lib/api'
 import { decimal, formatDateTime, money } from '../../lib/format'
 import { useResource } from '../../lib/useResource'
+import { useSubmit } from '../../lib/useSubmit'
 import { HIDE_KIND_LABELS, PRODUCT_TYPE_LABELS, SALE_UNIT_LABELS, STAGE_LABELS } from '../../types/domain'
 import type { ProductInventory, Sale } from '../../types/domain'
 
@@ -26,102 +27,95 @@ export function SalesPage() {
   const [client, setClient] = useState('')
   const [quantity, setQuantity] = useState('')
   const [unitPrice, setUnitPrice] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
 
   const selected = sellable.find(product => productKey(product) === selectedKey)
   const unit = selected && soldByPiece(selected) ? 'pièce' : 'pi²'
   const stockLeft = selected ? (soldByPiece(selected) ? selected.pieces : selected.squareFeet) : 0
-  const total = Number(quantity) > 0 && Number(unitPrice) > 0 ? Number(quantity) * Number(unitPrice) : 0
+  const total = (Number(quantity) || 0) * (Number(unitPrice) || 0)
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
+  const { busy, formError, errorFor, submit } = useSubmit(async () => {
     if (!selected) return
-    setBusy(true)
-    setError('')
-    try {
-      await erpApi.createSale({
-        lotId: selected.lotId,
-        client: client.trim(),
-        stage: selected.stage,
-        quality: selected.quality,
-        quantity: Number(quantity),
-        unitPrice: Number(unitPrice),
-      })
-      setClient('')
-      setQuantity('')
-      setUnitPrice('')
-      setSelectedKey('')
-      await Promise.all([sales.reload(), reload()])
-      notify('Vente enregistrée.')
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Échec de la vente.')
-    } finally {
-      setBusy(false)
-    }
-  }
+    await erpApi.createSale({
+      lotId: selected.lotId,
+      client: client.trim(),
+      stage: selected.stage,
+      quality: selected.quality,
+      quantity: Number(quantity),
+      unitPrice: Number(unitPrice),
+    })
+    setClient('')
+    setQuantity('')
+    setUnitPrice('')
+    setSelectedKey('')
+    await Promise.all([sales.reload(), reload()])
+    notify('Vente enregistrée.')
+  }, 'Échec de la vente.')
 
   return (
     <section className="grid-aside">
       {can('SALES_MANAGE') && (
         <Card>
-          <CardHeader
-            eyebrow="Commercial" title="Nouvelle vente"
-            description="L’unité de vente est déduite du produit et de l’espèce."
-          />
-          <form className="form card-body" onSubmit={submit}>
-            <Field label="Produit disponible">
-              <select required value={selectedKey} onChange={event => setSelectedKey(event.target.value)}>
-                <option value="">Choisir…</option>
-                {sellable.map((product, index) => (
-                  <option key={`${productKey(product)}-${index}`} value={productKey(product)}>
-                    {product.lotId} · {PRODUCT_TYPE_LABELS[product.productType]} · {HIDE_KIND_LABELS[product.hideKind]}
-                    {' · qualité '}{product.quality}
-                  </option>
-                ))}
-              </select>
-            </Field>
-
-            {selected && (
-              <dl className="readonly-grid">
-                <dt>Unité</dt><dd>{unit}</dd>
-                <dt>Disponible</dt><dd>{decimal(stockLeft)} {unit}</dd>
-              </dl>
-            )}
-
-            <Field label="Client">
-              <input required value={client} onChange={event => setClient(event.target.value)} />
-            </Field>
-
-            <div className="field-row">
-              <Field label={`Quantité (${unit})`}>
-                <input
-                  required type="number" min="0.001" step={selected && soldByPiece(selected) ? '1' : '0.001'}
-                  max={stockLeft || undefined} value={quantity}
-                  onChange={event => setQuantity(event.target.value)}
-                />
+          <CardHeader eyebrow="Commercial" title="Nouvelle vente" />
+          <Form onSubmit={submit}>
+            <FormSection title="Produit" description="L’unité de vente est déduite du produit et de l’espèce.">
+              <Field label="Produit disponible" required error={errorFor('lotId')}>
+                <Select required value={selectedKey} onChange={event => setSelectedKey(event.target.value)}>
+                  <option value="">Choisir…</option>
+                  {sellable.map((product, index) => (
+                    <option key={`${productKey(product)}-${index}`} value={productKey(product)}>
+                      {product.lotId} · {PRODUCT_TYPE_LABELS[product.productType]} · {HIDE_KIND_LABELS[product.hideKind]}
+                      {' · qualité '}{product.quality}
+                      {' — '}{product.pieces} peaux / {decimal(product.squareFeet)} pi²
+                    </option>
+                  ))}
+                </Select>
               </Field>
-              <Field label={`Prix unitaire (DT/${unit})`}>
-                <input
-                  required type="number" min="0.001" step="0.001" value={unitPrice}
-                  onChange={event => setUnitPrice(event.target.value)}
-                />
+              {selected && (
+                <FormGrid>
+                  <Field label="Unité de vente">
+                    <ReadOnlyValue>{unit}</ReadOnlyValue>
+                  </Field>
+                  <Field
+                    label="Stock disponible"
+                    hint="Peaux et surface sont suivies séparément ; seule l’unité de vente est décomptée."
+                  >
+                    <ReadOnlyValue>
+                      {selected.pieces} peaux · {decimal(selected.squareFeet)} pi²
+                    </ReadOnlyValue>
+                  </Field>
+                </FormGrid>
+              )}
+            </FormSection>
+
+            <FormSection title="Client et montant">
+              <Field label="Client" required error={errorFor('client')}>
+                <input required value={client} onChange={event => setClient(event.target.value)} />
               </Field>
-            </div>
+              <FormGrid>
+                <Field label={`Quantité (${unit})`} required error={errorFor('quantity')}>
+                  <input
+                    required type="number" min="0.001" step={selected && soldByPiece(selected) ? '1' : 'any'}
+                    max={stockLeft || undefined} placeholder="0" value={quantity}
+                    onChange={event => setQuantity(event.target.value)}
+                  />
+                </Field>
+                <Field label={`Prix unitaire (DT/${unit})`} required error={errorFor('unitPrice')}>
+                  <input
+                    required type="number" min="0.001" step="any" placeholder="0,000" value={unitPrice}
+                    onChange={event => setUnitPrice(event.target.value)}
+                  />
+                </Field>
+              </FormGrid>
+            </FormSection>
 
-            {total > 0 && (
-              <div className="inline-actions" style={{ justifyContent: 'flex-end' }}>
-                <Badge tone="brand">Total : {money(total)}</Badge>
-              </div>
-            )}
+            {formError && <FormAlert message={formError} />}
 
-            {error && <p className="form-error">{error}</p>}
-            <div className="form-actions">
+            <FormFooter note={total > 0 ? `Total de la vente : ${money(total)}` : undefined}>
               <button className="btn btn-primary" disabled={busy || !selected}>
                 {busy ? 'Enregistrement…' : 'Enregistrer la vente'}
               </button>
-            </div>
-          </form>
+            </FormFooter>
+          </Form>
         </Card>
       )}
 

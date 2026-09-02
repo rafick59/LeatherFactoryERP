@@ -53,13 +53,23 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/purchases/**").hasAuthority(Permission.PURCHASES_VIEW.authority())
                 .requestMatchers("/api/purchases/**").hasAuthority(Permission.PURCHASES_MANAGE.authority())
 
+                // Réceptions disponibles pour la mise en lots.
+                .requestMatchers(HttpMethod.GET, "/api/receptions").hasAuthority(Permission.LOTS_COMPOSE.authority())
+
+                // Fiches de production : lecture pour qui voit les lots, saisie pour l'atelier.
+                .requestMatchers(HttpMethod.GET, "/api/treatments/**").hasAuthority(Permission.LOTS_VIEW.authority())
+                .requestMatchers("/api/treatments/**").hasAuthority(Permission.PRODUCTION_MANAGE.authority())
+
                 // Ventes et comptabilité : jamais accessibles à la production.
                 .requestMatchers(HttpMethod.GET, "/api/sales/**").hasAuthority(Permission.SALES_VIEW.authority())
                 .requestMatchers("/api/sales/**").hasAuthority(Permission.SALES_MANAGE.authority())
                 .requestMatchers(HttpMethod.GET, "/api/accounting/**").hasAuthority(Permission.ACCOUNTING_VIEW.authority())
                 .requestMatchers("/api/accounting/**").hasAuthority(Permission.ACCOUNTING_MANAGE.authority())
 
-                // Atelier : saisie des traitements et réapprovisionnement chimique.
+                // Atelier : mise en lots, saisie des traitements et réapprovisionnement chimique.
+                .requestMatchers(HttpMethod.POST, "/api/lots").hasAuthority(Permission.LOTS_COMPOSE.authority())
+                .requestMatchers(HttpMethod.GET, "/api/lots/*/composition", "/api/lots/*/dossier.pdf")
+                    .hasAuthority(Permission.LOTS_VIEW.authority())
                 .requestMatchers(HttpMethod.POST, "/api/lots/**").hasAuthority(Permission.PRODUCTION_MANAGE.authority())
                 .requestMatchers(HttpMethod.GET, "/api/lots/**").hasAuthority(Permission.LOTS_VIEW.authority())
                 .requestMatchers(HttpMethod.POST, "/api/chemicals/**").hasAuthority(Permission.STOCK_CHEMICALS_MANAGE.authority())

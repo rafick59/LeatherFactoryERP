@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Mégisserie North Africa">
+  <title>Mégisserie North Africa</title>
+  <defs>
+    <linearGradient id="mnaFond" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#237f65"/>
+      <stop offset="1" stop-color="#124838"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="64" height="64" rx="15" fill="url(#mnaFond)"/>
+
+  <!-- Monogramme M : lisible jusqu'en favicon 16 px. -->
+  <path fill="none" stroke="#f4efe3" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"
+        d="M17 43.5V22l15 14.5L47 22v21.5"/>
+
+  <!-- Bande de cuir sur laquelle repose le monogramme. -->
+  <path stroke="#c9922f" stroke-width="4" stroke-linecap="round" d="M17 51h30"/>
+</svg>

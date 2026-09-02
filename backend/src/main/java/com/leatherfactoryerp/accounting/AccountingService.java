@@ -1,8 +1,8 @@
 package com.leatherfactoryerp.accounting;
 
 import com.leatherfactoryerp.common.BusinessCalendar;
-import com.leatherfactoryerp.lots.Lot;
-import com.leatherfactoryerp.lots.LotRepository;
+import com.leatherfactoryerp.purchases.Purchase;
+import com.leatherfactoryerp.purchases.PurchaseRepository;
 import com.leatherfactoryerp.sales.Sale;
 import com.leatherfactoryerp.sales.SaleRepository;
 import jakarta.transaction.Transactional;
@@ -26,12 +26,12 @@ public class AccountingService {
     private static final int TOP_PARTNERS = 5;
 
     private final SaleRepository saleRepository;
-    private final LotRepository lotRepository;
+    private final PurchaseRepository purchaseRepository;
     private final ExpenseRepository expenseRepository;
 
-    public AccountingService(SaleRepository saleRepository, LotRepository lotRepository, ExpenseRepository expenseRepository) {
+    public AccountingService(SaleRepository saleRepository, PurchaseRepository purchaseRepository, ExpenseRepository expenseRepository) {
         this.saleRepository = saleRepository;
-        this.lotRepository = lotRepository;
+        this.purchaseRepository = purchaseRepository;
         this.expenseRepository = expenseRepository;
     }
 
@@ -43,7 +43,7 @@ public class AccountingService {
         var expenses = expensesIn(period);
 
         BigDecimal revenue = sum(sales, Sale::getTotalAmount);
-        BigDecimal purchaseTotal = sum(purchases, Lot::getPurchaseAmount);
+        BigDecimal purchaseTotal = sum(purchases, Purchase::getTotalAmount);
         BigDecimal expenseTotal = sum(expenses, Expense::getAmount);
 
         return new AccountingSummaryResponse(
@@ -55,7 +55,7 @@ public class AccountingService {
                 expensesByCategory(expenses),
                 monthlySeries(period, sales, purchases, expenses),
                 topPartners(sales, s -> s.getClient() == null ? "Client non renseigné" : s.getClient().getName(), Sale::getTotalAmount),
-                topPartners(purchases, Lot::getSupplierName, Lot::getPurchaseAmount)
+                topPartners(purchases, Purchase::getSupplierName, Purchase::getTotalAmount)
         );
     }
 
@@ -71,13 +71,15 @@ public class AccountingService {
                 sale.getClient() == null ? "Client non renseigné" : sale.getClient().getName(),
                 sale.getTotalAmount())));
 
-        purchasesIn(period).forEach(lot -> entries.add(LedgerEntryResponse.purchase(
-                lot.getReceptionDate(),
-                lot.getId(),
-                "Réception " + lot.getHideKind().name().toLowerCase() + " · "
-                        + (lot.getHideKind().isBovin() ? lot.getReceivedWeightKg() + " kg" : lot.getReceivedPieces() + " pièces"),
-                lot.getSupplierName(),
-                lot.getPurchaseAmount())));
+        purchasesIn(period).forEach(purchase -> entries.add(LedgerEntryResponse.purchase(
+                purchase.getPurchaseDate(),
+                purchase.getId(),
+                "Réception " + purchase.getHideKind().name().toLowerCase() + " - "
+                        + purchase.totalPieces() + " peaux"
+                        + (purchase.getHideKind().isBovin() ? ", " + purchase.totalKilograms() + " kg" : "")
+                        + " en " + purchase.getLines().size() + " qualité(s)",
+                purchase.getSupplierName(),
+                purchase.getTotalAmount())));
 
         expensesIn(period).forEach(expense -> entries.add(LedgerEntryResponse.expense(
                 expense.getExpenseDate(),
@@ -127,9 +129,8 @@ public class AccountingService {
                 BusinessCalendar.startOfDay(period.from()), BusinessCalendar.endOfDay(period.to()));
     }
 
-    private List<Lot> purchasesIn(Period period) {
-        return lotRepository.findAllByPurchaseAmountGreaterThanAndReceptionDateBetweenOrderByReceptionDateDesc(
-                BigDecimal.ZERO, period.from(), period.to());
+    private List<Purchase> purchasesIn(Period period) {
+        return purchaseRepository.findAllByPurchaseDateBetweenOrderByPurchaseDateDesc(period.from(), period.to());
     }
 
     private List<Expense> expensesIn(Period period) {
@@ -146,7 +147,7 @@ public class AccountingService {
     }
 
     private static List<AccountingSummaryResponse.MonthlyPoint> monthlySeries(
-            Period period, List<Sale> sales, List<Lot> purchases, List<Expense> expenses) {
+            Period period, List<Sale> sales, List<Purchase> purchases, List<Expense> expenses) {
         var revenue = new LinkedHashMap<YearMonth, BigDecimal>();
         var purchased = new LinkedHashMap<YearMonth, BigDecimal>();
         var charged = new LinkedHashMap<YearMonth, BigDecimal>();
@@ -157,7 +158,7 @@ public class AccountingService {
             charged.put(month, BigDecimal.ZERO);
         }
         sales.forEach(s -> revenue.merge(YearMonth.from(BusinessCalendar.toLocalDate(s.getSaleDate())), s.getTotalAmount(), BigDecimal::add));
-        purchases.forEach(l -> purchased.merge(YearMonth.from(l.getReceptionDate()), l.getPurchaseAmount(), BigDecimal::add));
+        purchases.forEach(p -> purchased.merge(YearMonth.from(p.getPurchaseDate()), p.getTotalAmount(), BigDecimal::add));
         expenses.forEach(e -> charged.merge(YearMonth.from(e.getExpenseDate()), e.getAmount(), BigDecimal::add));
 
         return revenue.keySet().stream().sorted().map(month -> {

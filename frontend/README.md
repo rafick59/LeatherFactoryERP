@@ -1,4 +1,4 @@
-# Application React — LeatherFactoryERP
+# Application React — LeatherFactory ERP
 
 Application web de gestion de tannerie développée avec React, TypeScript et Vite.
 

@@ -1,6 +1,5 @@
 package com.leatherfactoryerp.purchases;
 
-import com.leatherfactoryerp.lots.LotResponse;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -21,13 +20,19 @@ public class PurchaseController {
     }
 
     @GetMapping("/purchases")
-    public List<PurchaseResponse> findRecentPurchases() {
-        return purchaseService.findRecentPurchases();
+    public List<PurchaseResponse> findPurchases() {
+        return purchaseService.findPurchases();
     }
 
     @PostMapping("/purchases")
     @ResponseStatus(HttpStatus.CREATED)
-    public LotResponse createPurchase(@Valid @RequestBody CreatePurchaseRequest request) {
-        return LotResponse.from(purchaseService.createPurchase(request));
+    public PurchaseResponse createPurchase(@Valid @RequestBody CreatePurchaseRequest request) {
+        return purchaseService.createPurchase(request);
+    }
+
+    /** Reliquats de lignes d'achat encore disponibles pour la mise en lots. */
+    @GetMapping("/receptions")
+    public List<ReceptionResponse> findAvailableReceptions() {
+        return purchaseService.findAvailableReceptions();
     }
 }

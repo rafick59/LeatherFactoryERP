@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { useEscapeKey } from '../lib/useEscapeKey'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
 
@@ -76,20 +78,18 @@ export function ErrorBanner({ message, onDismiss }: { message: string; onDismiss
   )
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
-      {hint && <small className="field-hint">{hint}</small>}
-    </label>
-  )
-}
-
 function Overlay({ onClose, children, className }: { onClose: () => void; children: ReactNode; className: string }) {
+  const panel = useRef<HTMLDivElement>(null)
+  useEscapeKey(onClose)
+  // Le panneau prend le focus : Échap fonctionne même sans avoir cliqué dedans.
+  useEffect(() => { panel.current?.focus() }, [])
+
   return (
     <div className="overlay" onClick={onClose} role="presentation">
-      <div className={className} onClick={event => event.stopPropagation()} role="dialog" aria-modal="true">
+      <div
+        ref={panel} className={className} tabIndex={-1}
+        onClick={event => event.stopPropagation()} role="dialog" aria-modal="true"
+      >
         {children}
       </div>
     </div>

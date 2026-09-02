@@ -1,16 +1,20 @@
 import type {
   AccountingSummary, AppNotification, CatalogEntry, Chemical, Dashboard, Expense, ExpenseInput, LedgerEntry,
-  Lot, LotHistory, ProductInventory, ProductStage, PurchaseInput, PurchaseSummary, QualityGrade,
-  Role, Sale, TreatmentInput, User, UserRole,
+  ComposeLotInput, Lot, LotHistory, ProductInventory, ProductStage, Purchase, PurchaseInput,
+  LotComposition, QualityGrade, RecordResultsInput, Reception,
+  Role, Sale, StartTreatmentInput, TreatmentSheet, User, UserRole,
 } from '../types/domain'
 
 const apiBase = import.meta.env.VITE_API_URL ?? '/api'
 
 export class ApiError extends Error {
   readonly status: number
-  constructor(message: string, status: number) {
+  /** Champ de la requête refusé par la validation serveur, si l'erreur en vise un. */
+  readonly field?: string
+  constructor(message: string, status: number, field?: string) {
     super(message)
     this.status = status
+    this.field = field
   }
 }
 
@@ -26,8 +30,8 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     try { data = JSON.parse(text) } catch { data = { message: text } }
   }
   if (!response.ok) {
-    const message = (data as { message?: string } | null)?.message ?? `Erreur API ${response.status}.`
-    throw new ApiError(message, response.status)
+    const body = data as { message?: string; field?: string } | null
+    throw new ApiError(body?.message ?? `Erreur API ${response.status}.`, response.status, body?.field)
   }
   return data as T
 }
@@ -65,8 +69,15 @@ export const erpApi = {
 
   lots: () => request<Lot[]>('/lots'),
   lotHistory: (id: string) => request<LotHistory>(`/lots/${id}/history`),
-  completeTreatment: (lotId: string, payload: TreatmentInput) =>
-    request<Lot>(`/lots/${lotId}/treatments`, { method: 'POST', body: JSON.stringify(payload) }),
+  lotComposition: (id: string) => request<LotComposition>(`/lots/${id}/composition`),
+  startTreatment: (lotId: string, payload: StartTreatmentInput) =>
+    request<TreatmentSheet>(`/lots/${lotId}/treatments`, { method: 'POST', body: JSON.stringify(payload) }),
+  pendingSheets: () => request<TreatmentSheet[]>('/treatments/pending'),
+  treatmentSheet: (id: string) => request<TreatmentSheet>(`/treatments/${id}`),
+  recordResults: (id: string, payload: RecordResultsInput) =>
+    request<TreatmentSheet>(`/treatments/${id}/results`, { method: 'PUT', body: JSON.stringify(payload) }),
+  sheetPdfUrl: (id: string) => `${apiBase}/treatments/${id}/sheet.pdf`,
+  lotDossierUrl: (lotId: string) => `${apiBase}/lots/${lotId}/dossier.pdf`,
 
   products: () => request<ProductInventory[]>('/products'),
   chemicals: () => request<Chemical[]>('/chemicals'),
@@ -76,9 +87,13 @@ export const erpApi = {
   addChemicalStock: (chemicalId: string, quantity: number, reason: string) =>
     request<Chemical>(`/chemicals/${chemicalId}/stock`, { method: 'POST', body: JSON.stringify({ quantity, reason }) }),
 
-  purchases: () => request<PurchaseSummary[]>('/purchases'),
+  purchases: () => request<Purchase[]>('/purchases'),
   createPurchase: (payload: PurchaseInput) =>
-    request<Lot>('/purchases', { method: 'POST', body: JSON.stringify(payload) }),
+    request<Purchase>('/purchases', { method: 'POST', body: JSON.stringify(payload) }),
+
+  receptions: () => request<Reception[]>('/receptions'),
+  composeLot: (payload: ComposeLotInput) =>
+    request<Lot>('/lots', { method: 'POST', body: JSON.stringify(payload) }),
 
   sales: () => request<Sale[]>('/sales'),
   createSale: (payload: {

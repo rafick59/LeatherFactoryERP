@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import type { FormEvent } from 'react'
-import { Badge, Card, CardHeader, Drawer, EmptyState, Field, LoadingBlock } from '../../components/ui'
+import { Badge, Card, CardHeader, Drawer, EmptyState, LoadingBlock } from '../../components/ui'
+import {
+  Field, Form, FormAlert, FormFooter, FormGrid, FormSection, PasswordInput, Select,
+} from '../../components/form'
 import { useSession } from '../../app/SessionContext'
 import { useToast } from '../../app/ToastContext'
 import { erpApi } from '../../lib/api'
 import { useResource } from '../../lib/useResource'
+import { useSubmit } from '../../lib/useSubmit'
 import {
   PERMISSION_LABELS, USER_ROLES, USER_ROLE_DESCRIPTIONS, USER_ROLE_LABELS,
 } from '../../types/domain'
@@ -22,25 +25,14 @@ export function UsersPage() {
   const roles = useResource<Role[]>(() => erpApi.roles())
 
   const [draft, setDraft] = useState(emptyDraft)
-  const [createError, setCreateError] = useState('')
-  const [creating, setCreating] = useState(false)
   const [edited, setEdited] = useState<User | null>(null)
 
-  const create = async (event: FormEvent) => {
-    event.preventDefault()
-    setCreating(true)
-    setCreateError('')
-    try {
-      await erpApi.createUser({ ...draft, cin: draft.cin.trim(), phone: draft.phone.trim() })
-      setDraft(emptyDraft())
-      await users.reload()
-      notify('Utilisateur créé.')
-    } catch (cause) {
-      setCreateError(cause instanceof Error ? cause.message : 'Échec de la création.')
-    } finally {
-      setCreating(false)
-    }
-  }
+  const { busy, formError, errorFor, submit } = useSubmit(async () => {
+    await erpApi.createUser({ ...draft, cin: draft.cin.trim(), phone: draft.phone.trim() })
+    setDraft(emptyDraft())
+    await users.reload()
+    notify('Utilisateur créé.')
+  }, 'Échec de la création.')
 
   return (
     <>
@@ -53,12 +45,10 @@ export function UsersPage() {
           {roles.loading ? <LoadingBlock /> : (
             <div className="grid-3">
               {(roles.data ?? []).map(role => (
-                <div key={role.id} className="fieldset" style={{ background: 'var(--surface-muted)' }}>
-                  <div className="fieldset-head">
-                    <div>
-                      <strong>{role.label}</strong>
-                      <p>{USER_ROLE_DESCRIPTIONS[role.id]}</p>
-                    </div>
+                <div key={role.id} className="role-card">
+                  <div>
+                    <strong>{role.label}</strong>
+                    <p>{USER_ROLE_DESCRIPTIONS[role.id]}</p>
                   </div>
                   <div className="inline-actions">
                     {role.permissions.map(permission => (
@@ -74,61 +64,64 @@ export function UsersPage() {
 
       <Card>
         <CardHeader eyebrow="Administration" title="Créer un utilisateur" />
-        <form className="form card-body" onSubmit={create}>
-          <div className="field-row">
-            <Field label="Nom utilisateur">
-              <input required value={draft.username} onChange={event => setDraft({ ...draft, username: event.target.value })} />
-            </Field>
-            <Field label="Nom complet">
-              <input required value={draft.fullName} onChange={event => setDraft({ ...draft, fullName: event.target.value })} />
-            </Field>
-          </div>
-          <div className="field-row">
-            <Field label="Mot de passe" hint="6 caractères minimum.">
-              <input
-                required minLength={6} type="password" autoComplete="new-password" value={draft.password}
-                onChange={event => setDraft({ ...draft, password: event.target.value })}
-              />
-            </Field>
-            <Field label="Rôle" hint={USER_ROLE_DESCRIPTIONS[draft.role]}>
-              <select value={draft.role} onChange={event => setDraft({ ...draft, role: event.target.value as UserRole })}>
-                {USER_ROLES.map(role => <option key={role} value={role}>{USER_ROLE_LABELS[role]}</option>)}
-              </select>
-            </Field>
-          </div>
-          <div className="field-row">
-            <Field label="CIN" hint="8 chiffres, commençant par 0 ou 1.">
-              <input
-                required inputMode="numeric" maxLength={8} pattern="[01][0-9]{7}" value={draft.cin}
-                onChange={event => setDraft({ ...draft, cin: event.target.value.replace(/\D/g, '').slice(0, 8) })}
-              />
-            </Field>
-            <Field label="Téléphone" hint="8 chiffres, commençant par 2, 4, 5, 7 ou 9.">
-              <input
-                required inputMode="numeric" maxLength={8} pattern="[24579][0-9]{7}" value={draft.phone}
-                onChange={event => setDraft({ ...draft, phone: event.target.value.replace(/\D/g, '').slice(0, 8) })}
-              />
-            </Field>
-          </div>
-          <div className="field-row">
-            <Field label="Adresse">
+        <Form onSubmit={submit}>
+          <FormSection title="Identité" description="Le nom utilisateur et la CIN ne pourront plus être modifiés ensuite.">
+            <FormGrid>
+              <Field label="Nom utilisateur" required error={errorFor('username')}>
+                <input required value={draft.username} onChange={event => setDraft({ ...draft, username: event.target.value })} />
+              </Field>
+              <Field label="Nom complet" required error={errorFor('fullName')}>
+                <input required value={draft.fullName} onChange={event => setDraft({ ...draft, fullName: event.target.value })} />
+              </Field>
+              <Field label="CIN" required error={errorFor('cin')} hint="8 chiffres, commençant par 0 ou 1.">
+                <input
+                  required inputMode="numeric" maxLength={8} pattern="[01][0-9]{7}" value={draft.cin}
+                  onChange={event => setDraft({ ...draft, cin: event.target.value.replace(/\D/g, '').slice(0, 8) })}
+                />
+              </Field>
+              <Field label="Téléphone" required error={errorFor('phone')} hint="8 chiffres, commençant par 2, 4, 5, 7 ou 9.">
+                <input
+                  required inputMode="numeric" maxLength={8} pattern="[24579][0-9]{7}" value={draft.phone}
+                  onChange={event => setDraft({ ...draft, phone: event.target.value.replace(/\D/g, '').slice(0, 8) })}
+                />
+              </Field>
+            </FormGrid>
+            <Field label="Adresse" error={errorFor('address')}>
               <input value={draft.address} onChange={event => setDraft({ ...draft, address: event.target.value })} />
             </Field>
-            <Field label="Compte actif">
-              <select
-                value={String(draft.active)}
-                onChange={event => setDraft({ ...draft, active: event.target.value === 'true' })}
-              >
-                <option value="true">Actif</option>
-                <option value="false">Inactif</option>
-              </select>
-            </Field>
-          </div>
-          {createError && <p className="form-error">{createError}</p>}
-          <div className="form-actions">
-            <button className="btn btn-primary" disabled={creating}>{creating ? 'Création…' : 'Créer le compte'}</button>
-          </div>
-        </form>
+          </FormSection>
+
+          <FormSection title="Accès" description={USER_ROLE_DESCRIPTIONS[draft.role]}>
+            <FormGrid cols={3}>
+              <Field label="Rôle" required error={errorFor('role')}>
+                <Select value={draft.role} onChange={event => setDraft({ ...draft, role: event.target.value as UserRole })}>
+                  {USER_ROLES.map(role => <option key={role} value={role}>{USER_ROLE_LABELS[role]}</option>)}
+                </Select>
+              </Field>
+              <Field label="Mot de passe" required error={errorFor('password')} hint="6 caractères minimum.">
+                <PasswordInput
+                  required minLength={6} autoComplete="new-password" value={draft.password}
+                  onChange={event => setDraft({ ...draft, password: event.target.value })}
+                />
+              </Field>
+              <Field label="État du compte">
+                <Select
+                  value={String(draft.active)}
+                  onChange={event => setDraft({ ...draft, active: event.target.value === 'true' })}
+                >
+                  <option value="true">Actif</option>
+                  <option value="false">Inactif</option>
+                </Select>
+              </Field>
+            </FormGrid>
+          </FormSection>
+
+          {formError && <FormAlert message={formError} />}
+
+          <FormFooter>
+            <button className="btn btn-primary" disabled={busy}>{busy ? 'Création…' : 'Créer le compte'}</button>
+          </FormFooter>
+        </Form>
       </Card>
 
       <Card>
@@ -189,65 +182,67 @@ function EditUserDrawer({ user, onClose, onSaved }: {
   const [role, setRole] = useState<UserRole>(user.role)
   const [active, setActive] = useState(user.actif)
   const [password, setPassword] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      const updated = await erpApi.updateUser(user.id, { address, phone, role, active })
-      if (password) await erpApi.resetUserPassword(user.id, password)
-      await onSaved(updated)
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Échec de la modification.')
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { busy, formError, errorFor, submit } = useSubmit(async () => {
+    const updated = await erpApi.updateUser(user.id, { address, phone, role, active })
+    if (password) await erpApi.resetUserPassword(user.id, password)
+    await onSaved(updated)
+  }, 'Échec de la modification.')
 
   return (
     <Drawer
       eyebrow="Utilisateur" title={user.fullName} subtitle={`${user.username} · ${user.roleLabel}`} onClose={onClose}
     >
-      <form className="form" onSubmit={save}>
-        <Field label="Rôle" hint={USER_ROLE_DESCRIPTIONS[role]}>
-          <select value={role} onChange={event => setRole(event.target.value as UserRole)}>
-            {USER_ROLES.map(item => <option key={item} value={item}>{USER_ROLE_LABELS[item]}</option>)}
-          </select>
-        </Field>
-        <Field label="Adresse">
-          <input value={address} onChange={event => setAddress(event.target.value)} />
-        </Field>
-        <Field label="Téléphone" hint="8 chiffres, commençant par 2, 4, 5, 7 ou 9.">
-          <input
-            required inputMode="numeric" maxLength={8} pattern="[24579][0-9]{7}" value={phone}
-            onChange={event => setPhone(event.target.value.replace(/\D/g, '').slice(0, 8))}
-          />
-        </Field>
-        <Field label="Compte actif">
-          <select value={String(active)} onChange={event => setActive(event.target.value === 'true')}>
-            <option value="true">Actif</option>
-            <option value="false">Inactif</option>
-          </select>
-        </Field>
-        <Field label="Réinitialiser le mot de passe" hint="Laisser vide pour conserver le mot de passe actuel.">
-          <input
-            type="password" autoComplete="new-password" minLength={6} value={password}
-            onChange={event => setPassword(event.target.value)}
-          />
-        </Field>
-        <dl className="readonly-grid">
-          <dt>CIN</dt><dd>{user.cin}</dd>
-          <dt>Identifiant</dt><dd>{user.username}</dd>
-        </dl>
-        {error && <p className="form-error">{error}</p>}
-        <div className="form-actions">
+      <Form bleed onSubmit={submit}>
+        <FormSection title="Accès" description={USER_ROLE_DESCRIPTIONS[role]}>
+          <Field label="Rôle" required error={errorFor('role')}>
+            <Select value={role} onChange={event => setRole(event.target.value as UserRole)}>
+              {USER_ROLES.map(item => <option key={item} value={item}>{USER_ROLE_LABELS[item]}</option>)}
+            </Select>
+          </Field>
+          <Field label="État du compte">
+            <Select value={String(active)} onChange={event => setActive(event.target.value === 'true')}>
+              <option value="true">Actif</option>
+              <option value="false">Inactif</option>
+            </Select>
+          </Field>
+          <Field
+            label="Réinitialiser le mot de passe" error={errorFor('password')}
+            hint="Laisser vide pour conserver le mot de passe actuel."
+          >
+            <PasswordInput
+              autoComplete="new-password" minLength={6} value={password}
+              onChange={event => setPassword(event.target.value)}
+            />
+          </Field>
+        </FormSection>
+
+        <FormSection title="Coordonnées">
+          <Field label="Adresse" error={errorFor('address')}>
+            <input value={address} onChange={event => setAddress(event.target.value)} />
+          </Field>
+          <Field
+            label="Téléphone" required error={errorFor('phone')}
+            hint="8 chiffres, commençant par 2, 4, 5, 7 ou 9."
+          >
+            <input
+              required inputMode="numeric" maxLength={8} pattern="[24579][0-9]{7}" value={phone}
+              onChange={event => setPhone(event.target.value.replace(/\D/g, '').slice(0, 8))}
+            />
+          </Field>
+          <dl className="readonly-grid">
+            <dt>CIN</dt><dd>{user.cin}</dd>
+            <dt>Identifiant</dt><dd>{user.username}</dd>
+          </dl>
+        </FormSection>
+
+        {formError && <FormAlert message={formError} />}
+
+        <FormFooter>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Annuler</button>
           <button className="btn btn-primary" disabled={busy}>{busy ? 'Enregistrement…' : 'Enregistrer'}</button>
-        </div>
-      </form>
+        </FormFooter>
+      </Form>
     </Drawer>
   )
 }

@@ -29,13 +29,18 @@ public class ApiExceptionHandler {
         return Map.of("message", "Votre rôle ne donne pas accès à cette ressource.");
     }
 
+    /**
+     * Le nom du champ fautif accompagne le message : le formulaire React peut alors
+     * poser l'erreur sous le champ concerné plutôt que dans un bandeau global.
+     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     Map<String, String> handleValidation(MethodArgumentNotValidException exception) {
-        var message = exception.getBindingResult().getFieldErrors().stream()
+        return exception.getBindingResult().getFieldErrors().stream()
                 .findFirst()
-                .map(error -> error.getField() + " : " + error.getDefaultMessage())
-                .orElse("Données invalides.");
-        return Map.of("message", message);
+                .map(error -> Map.of(
+                        "field", error.getField(),
+                        "message", error.getDefaultMessage() == null ? "Valeur invalide." : error.getDefaultMessage()))
+                .orElse(Map.of("message", "Données invalides."));
     }
 }
