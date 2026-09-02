@@ -6,6 +6,9 @@ traitées, et le **siège administratif**, qui gère les achats, les ventes et l
 
 Développé avec **Spring Boot + React/TypeScript** sur **PostgreSQL**.
 
+Le logiciel s'appelle **LeatherFactory ERP** ; l'entreprise qu'il sert, **Mégisserie North Africa
+(MNA)**. Logo, couleurs et fichiers : [docs/branding.md](docs/branding.md).
+
 ## Modules
 
 | Module | Contenu |
