@@ -1,26 +1,32 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { EmptyState } from '../components/ui'
 import { formatDateTime } from '../lib/format'
 import { useEscapeKey } from '../lib/useEscapeKey'
+import { useOutsideClick } from '../lib/useOutsideClick'
 import type { AppNotification } from '../types/domain'
 import type { ScreenId } from './navigation'
 
-export function NotificationBell({ notifications, onNavigate }: {
+export function NotificationBell({ notifications, onNavigate, onRead, onReadAll }: {
   notifications: AppNotification[]
   onNavigate: (screen: ScreenId, sheetId?: string) => void
+  onRead: (id: string) => void
+  onReadAll: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const [read, setRead] = useState<Set<string>>(new Set())
-  const unread = notifications.filter(notification => !read.has(notification.id))
-  useEscapeKey(() => setOpen(false), open)
+  const anchor = useRef<HTMLDivElement>(null)
+  // La lecture vient du serveur : elle survit au rechargement de la page comme au
+  // changement de poste, contrairement à un état local qui repartait de zéro.
+  const unread = notifications.filter(notification => !notification.read)
 
-  const markRead = (id: string) => setRead(current => new Set([...current, id]))
+  useEscapeKey(() => setOpen(false), open)
+  useOutsideClick(anchor, () => setOpen(false), open)
 
   return (
-    <div className="notification-anchor">
+    <div className="notification-anchor" ref={anchor}>
       <button
         type="button" className="btn btn-secondary btn-icon" onClick={() => setOpen(!open)}
+        aria-expanded={open}
         aria-label={`Notifications${unread.length ? ` (${unread.length} non lues)` : ''}`}
       >
         <Icon name="bell" size={17} />
@@ -33,7 +39,7 @@ export function NotificationBell({ notifications, onNavigate }: {
             <strong>Notifications</strong>
             <button
               type="button" className="btn btn-ghost btn-sm"
-              onClick={() => setRead(new Set(notifications.map(notification => notification.id)))}
+              onClick={onReadAll} disabled={unread.length === 0}
             >
               Tout marquer lu
             </button>
@@ -44,9 +50,9 @@ export function NotificationBell({ notifications, onNavigate }: {
             <button
               key={notification.id}
               type="button"
-              className={read.has(notification.id) ? 'notification-item' : 'notification-item unread'}
+              className={notification.read ? 'notification-item' : 'notification-item unread'}
               onClick={() => {
-                markRead(notification.id)
+                onRead(notification.id)
                 setOpen(false)
                 // Une fiche à compléter ramène directement sur l'atelier, sur la bonne fiche.
                 if (notification.destination === 'TREATMENT_SHEET') {

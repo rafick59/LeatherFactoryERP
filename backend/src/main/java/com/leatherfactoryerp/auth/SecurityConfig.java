@@ -76,7 +76,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/chemicals/**", "/api/products", "/api/finished-products")
                     .hasAuthority(Permission.STOCK_VIEW.authority())
 
-                .requestMatchers("/api/dashboard", "/api/notifications").hasAuthority(Permission.DASHBOARD_VIEW.authority())
+                // « /** » ne couvre pas le chemin nu : marquer une notification lue relève du
+                // même droit que la voir, les deux motifs sont donc listés.
+                .requestMatchers("/api/dashboard", "/api/notifications", "/api/notifications/**")
+                    .hasAuthority(Permission.DASHBOARD_VIEW.authority())
                 .anyRequest().authenticated())
             .exceptionHandling(handling -> handling
                 .authenticationEntryPoint((request, response, ex) ->

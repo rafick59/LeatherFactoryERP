@@ -66,6 +66,9 @@ export const erpApi = {
 
   dashboard: () => request<Dashboard>('/dashboard'),
   notifications: () => request<AppNotification[]>('/notifications'),
+  markNotificationRead: (id: string) =>
+    request<void>(`/notifications/${encodeURIComponent(id)}/read`, { method: 'POST' }),
+  markAllNotificationsRead: () => request<void>('/notifications/read', { method: 'POST' }),
 
   lots: () => request<Lot[]>('/lots'),
   lotHistory: (id: string) => request<LotHistory>(`/lots/${id}/history`),

@@ -12,6 +12,8 @@ interface WorkspaceValue {
   loading: boolean
   error: string
   reload: () => Promise<void>
+  markNotificationRead: (id: string) => void
+  markAllNotificationsRead: () => void
 }
 
 const WorkspaceContext = createContext<WorkspaceValue | null>(null)
@@ -61,9 +63,28 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { void reload() }, [reload])
 
+  /**
+   * La pastille s'éteint à l'instant du clic, sans attendre le serveur : l'enregistrement
+   * suit en arrière-plan. S'il échoue, la notification redeviendra non lue au prochain
+   * chargement — c'est le bon sens de l'erreur, mieux vaut la revoir que la perdre.
+   */
+  const markNotificationRead = useCallback((id: string) => {
+    setNotifications(current => current.map(n => (n.id === id ? { ...n, read: true } : n)))
+    void erpApi.markNotificationRead(id).catch(() => {})
+  }, [])
+
+  const markAllNotificationsRead = useCallback(() => {
+    setNotifications(current => current.map(n => ({ ...n, read: true })))
+    void erpApi.markAllNotificationsRead().catch(() => {})
+  }, [])
+
   const value = useMemo<WorkspaceValue>(
-    () => ({ lots, chemicals, products, notifications, loading, error, reload }),
-    [lots, chemicals, products, notifications, loading, error, reload],
+    () => ({
+      lots, chemicals, products, notifications, loading, error, reload,
+      markNotificationRead, markAllNotificationsRead,
+    }),
+    [lots, chemicals, products, notifications, loading, error, reload,
+      markNotificationRead, markAllNotificationsRead],
   )
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>

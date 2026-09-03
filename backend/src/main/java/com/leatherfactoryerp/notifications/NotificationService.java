@@ -1,5 +1,7 @@
 package com.leatherfactoryerp.notifications;
 
+import com.leatherfactoryerp.auth.AppUser;
+import com.leatherfactoryerp.auth.AppUserRepository;
 import com.leatherfactoryerp.chemicals.ChemicalProductRepository;
 import com.leatherfactoryerp.common.BusinessCalendar;
 import com.leatherfactoryerp.lots.TreatmentRecordRepository;
@@ -11,19 +13,71 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 @Service
 public class NotificationService {
     private final ChemicalProductRepository chemicalProductRepository;
     private final TreatmentRecordRepository treatmentRecordRepository;
+    private final NotificationReadRepository notificationReadRepository;
+    private final AppUserRepository userRepository;
 
     public NotificationService(
             ChemicalProductRepository chemicalProductRepository,
-            TreatmentRecordRepository treatmentRecordRepository
+            TreatmentRecordRepository treatmentRecordRepository,
+            NotificationReadRepository notificationReadRepository,
+            AppUserRepository userRepository
     ) {
         this.chemicalProductRepository = chemicalProductRepository;
         this.treatmentRecordRepository = treatmentRecordRepository;
+        this.notificationReadRepository = notificationReadRepository;
+        this.userRepository = userRepository;
+    }
+
+    /**
+     * Notifications de l'utilisateur courant, chacune marquée lue ou non pour lui.
+     *
+     * <p>Au passage, les lectures dont la notification a disparu sont supprimées : un
+     * traitement clôturé ou un stock réapprovisionné ne reviendra jamais sous la même clé.
+     */
+    @Transactional
+    public List<NotificationResponse> findNotifications(String username) {
+        AppUser user = requireUser(username);
+        List<NotificationResponse> notifications = buildNotifications();
+
+        Set<String> keys = notifications.stream().map(NotificationResponse::id).collect(Collectors.toSet());
+        if (keys.isEmpty()) {
+            notificationReadRepository.deleteByUser_Id(user.getId());
+            return notifications;
+        }
+        notificationReadRepository.deleteByUser_IdAndNotificationKeyNotIn(user.getId(), keys);
+
+        Set<String> read = readKeys(user);
+        return notifications.stream().map(n -> n.markRead(read.contains(n.id()))).toList();
+    }
+
+    /** Marque une notification lue. Une clé déjà lue, ou devenue caduque, ne fait rien. */
+    @Transactional
+    public void markRead(String username, String notificationKey) {
+        AppUser user = requireUser(username);
+        if (readKeys(user).contains(notificationKey)) return;
+        boolean exists = buildNotifications().stream().anyMatch(n -> n.id().equals(notificationKey));
+        if (!exists) return;
+        notificationReadRepository.save(new NotificationRead(user, notificationKey));
+    }
+
+    /** Marque lues toutes les notifications actuellement affichées. */
+    @Transactional
+    public void markAllRead(String username) {
+        AppUser user = requireUser(username);
+        Set<String> read = readKeys(user);
+        buildNotifications().stream()
+                .map(NotificationResponse::id)
+                .filter(key -> !read.contains(key))
+                .forEach(key -> notificationReadRepository.save(new NotificationRead(user, key)));
     }
 
     /**
@@ -31,15 +85,16 @@ public class NotificationService {
      * et qui attendent leurs résultats, puis les alertes de stock chimique.
      * Les fiches à compléter passent en premier : ce sont elles qui bloquent la production.
      */
-    @Transactional
-    public List<NotificationResponse> findNotifications() {
+    private List<NotificationResponse> buildNotifications() {
         var notifications = new ArrayList<NotificationResponse>();
         LocalDateTime now = LocalDateTime.now(BusinessCalendar.ZONE);
 
         for (var treatment : treatmentRecordRepository.findAllByStatusOrderByExpectedEndAtAsc(TreatmentStatus.EN_COURS)) {
             boolean finished = !treatment.getExpectedEndAt().isAfter(now);
             notifications.add(new NotificationResponse(
-                    "treatment-" + treatment.getId(),
+                    // L'état fait partie de la clé : avoir lu « en cours » ne doit pas faire
+                    // taire le « terminé » du même traitement, qui appelle une saisie.
+                    "treatment-" + treatment.getId() + (finished ? "-termine" : "-en-cours"),
                     finished ? "Traitement terminé" : "Traitement en cours",
                     finished
                             ? treatment.getStage().label() + " du lot " + treatment.getLot().getId()
@@ -49,7 +104,8 @@ public class NotificationService {
                     NotificationDestination.TREATMENT_SHEET,
                     treatment.getId().toString(),
                     treatment.getExpectedEndAt().atZone(BusinessCalendar.ZONE).toInstant(),
-                    finished ? NotificationSeverity.WARNING : NotificationSeverity.INFO));
+                    finished ? NotificationSeverity.WARNING : NotificationSeverity.INFO,
+                    false));
         }
 
         chemicalProductRepository.findLowStock().forEach(chemical -> notifications.add(new NotificationResponse(
@@ -60,9 +116,21 @@ public class NotificationService {
                 NotificationDestination.CHEMICALS,
                 null,
                 null,
-                NotificationSeverity.WARNING)));
+                NotificationSeverity.WARNING,
+                false)));
 
         return notifications;
+    }
+
+    private Set<String> readKeys(AppUser user) {
+        return notificationReadRepository.findAllByUser_Id(user.getId()).stream()
+                .map(NotificationRead::getNotificationKey)
+                .collect(Collectors.toSet());
+    }
+
+    private AppUser requireUser(String username) {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new NoSuchElementException("Utilisateur introuvable : " + username));
     }
 
     private static String remaining(LocalDateTime now, LocalDateTime end) {

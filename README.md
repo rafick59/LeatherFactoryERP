@@ -103,8 +103,8 @@ PUT    /api/users/{id}/status            POST   /api/purchases
 PUT    /api/users/{id}/password          GET    /api/sales
 GET    /api/dashboard                    POST   /api/sales
 GET    /api/notifications                GET    /api/accounting/summary
-                                         GET    /api/accounting/ledger
-                                         GET    /api/accounting/expenses
+POST   /api/notifications/{key}/read     GET    /api/accounting/ledger
+POST   /api/notifications/read           GET    /api/accounting/expenses
                                          GET    /api/accounting/expense-categories
                                          POST   /api/accounting/expenses
                                          DELETE /api/accounting/expenses/{id}
@@ -129,5 +129,8 @@ JDK 25 · PostgreSQL 18 · Node.js 24+ · npm
 - Aux étapes suivantes, la surface d'entrée est héritée de l'étape précédente et la surface de sortie
   est saisie par qualité.
 - Le poids est relevé à l'achat pour toutes les espèces ; seule la facturation diffère.
+- Les notifications sont déduites de l'état courant et ne sont pas stockées ; seule leur lecture
+  l'est, par utilisateur. Leur clé porte l'état de la situation, si bien qu'avoir lu « traitement
+  en cours » ne fait pas taire le « traitement terminé » qui appelle une saisie.
 - Une fiche de production s'ouvre au lancement du foulon et se referme à la saisie des résultats ;
   le lot ne franchit l'étape qu'à ce second temps.

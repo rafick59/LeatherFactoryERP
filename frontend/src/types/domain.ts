@@ -132,6 +132,8 @@ export interface AppNotification {
   /** Fiche de production à ouvrir, quand la notification invite à saisir des résultats. */
   targetId: string | null
   occurredAt: string | null; severity: NotificationSeverity
+  /** Lue par l'utilisateur courant : la marque est conservée par le serveur. */
+  read: boolean
 }
 
 export interface ChemicalUsageInput { chemicalId: string; quantity: number }

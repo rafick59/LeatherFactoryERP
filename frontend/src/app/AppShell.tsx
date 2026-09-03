@@ -145,6 +145,8 @@ export function AppShell() {
             <NotificationBell
               notifications={workspace.notifications}
               onNavigate={(target, sheetId) => { setScreen(target); setFocusSheetId(sheetId ?? null) }}
+              onRead={workspace.markNotificationRead}
+              onReadAll={workspace.markAllNotificationsRead}
             />
             <button type="button" className="profile-button" onClick={() => setProfileOpen(true)}>
               <span className="avatar">{initials(user.fullName)}</span>
