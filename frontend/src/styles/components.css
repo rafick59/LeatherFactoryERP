@@ -7,9 +7,16 @@
   border-radius: var(--radius-sm);
   font-size: 13px; font-weight: 700;
   white-space: nowrap;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+  transition:
+    background var(--motion-fast) var(--ease),
+    border-color var(--motion-fast) var(--ease),
+    color var(--motion-fast) var(--ease),
+    opacity var(--motion-fast) var(--ease),
+    transform var(--motion-fast) var(--ease);
 }
-.btn:disabled { opacity: 0.55; }
+/* Un pixel d'enfoncement : le clic est acquitté avant même que le serveur réponde. */
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: 0.55; transform: none; }
 .btn-primary { background: var(--brand); color: var(--brand-contrast); box-shadow: var(--shadow-sm); }
 .btn-primary:hover:not(:disabled) { background: var(--brand-strong); }
 .btn-secondary { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
@@ -114,7 +121,7 @@
   margin: 0 -8px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background var(--motion-fast) var(--ease);
 }
 .batch-row:hover { background: var(--surface-muted); }
 .batch-row.selected { background: var(--brand-soft); }
@@ -128,7 +135,7 @@
   padding: 13px 10px; margin: 0 -10px;
   border-radius: var(--radius-sm);
   text-align: left;
-  transition: background 0.15s ease;
+  transition: background var(--motion-fast) var(--ease);
 }
 .sheet-row:hover { background: var(--surface-muted); }
 .sheet-row.selected { background: var(--brand-soft); }
@@ -249,7 +256,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   background: var(--surface);
   color: var(--text-muted);
   font-size: 11.5px; font-weight: 700;
-  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
 }
 .chip:hover { border-color: var(--brand); color: var(--brand-strong); }
 .chip.active { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-strong); }
@@ -274,6 +281,9 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
+  /* Le panneau se déplie depuis la cloche plutôt que d'apparaître d'un bloc. */
+  transform-origin: top right;
+  animation: pop-in var(--motion) var(--ease-out);
 }
 .popover-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 10px; }
 .popover-head strong { font-family: var(--font-display); font-size: 14px; }
@@ -282,6 +292,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   width: 100%; padding: 10px 8px;
   border-radius: var(--radius-sm);
   text-align: left;
+  transition: background var(--motion-fast) var(--ease);
 }
 .notification-item:hover { background: var(--surface-muted); }
 .notification-item.unread { background: var(--brand-soft); }
@@ -308,7 +319,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-md);
   opacity: 0; pointer-events: none;
-  transition: opacity 0.14s ease, transform 0.14s ease;
+  transition: opacity var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
 }
 .tooltip strong { color: var(--surface); font-size: 12px; font-weight: 700; }
 .tooltip small { color: color-mix(in srgb, var(--surface) 70%, transparent); font-size: 11px; }
@@ -333,7 +344,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   display: flex; align-items: center; gap: 9px;
   padding: 4px 8px 4px 4px;
   border-radius: var(--radius-pill);
-  transition: background 0.15s ease;
+  transition: background var(--motion-fast) var(--ease);
 }
 .profile-button:hover { background: var(--surface-muted); }
 .avatar {
@@ -352,7 +363,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 .overlay {
   position: fixed; inset: 0; z-index: 60;
   background: var(--overlay);
-  animation: fade-in 0.16s ease;
+  animation: fade-in var(--motion-fast) var(--ease);
 }
 .modal {
   position: absolute; inset: 0; margin: auto;
@@ -362,7 +373,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
-  animation: pop-in 0.18s ease;
+  animation: pop-in var(--motion) var(--ease-out);
 }
 .modal.modal-sm { width: min(520px, calc(100vw - 32px)); }
 .drawer {
@@ -372,7 +383,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   background: var(--surface);
   border-left: 1px solid var(--border);
   box-shadow: var(--shadow-lg);
-  animation: slide-in 0.2s ease;
+  animation: slide-in var(--motion) var(--ease-out);
 }
 .overlay-head {
   position: sticky; top: 0; z-index: 1;
@@ -418,7 +429,7 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
   font-size: 13px; font-weight: 600; color: var(--text-strong);
-  animation: slide-up 0.2s ease;
+  animation: slide-up var(--motion) var(--ease-out);
 }
 .toast.toast-error { border-left-color: var(--danger); }
 
@@ -476,7 +487,10 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 .bar {
   width: 14px; min-height: 3px;
   border-radius: 4px 4px 0 0;
-  transition: height 0.25s ease;
+  transition: height var(--motion-slow) var(--ease-out);
+  /* À l'affichage les barres montent depuis l'axe ; ensuite seule la hauteur bouge. */
+  transform-origin: bottom;
+  animation: bar-rise var(--motion-slow) var(--ease-out);
 }
 .bar-revenue { background: var(--brand); }
 .bar-cost { background: var(--accent); }
@@ -498,6 +512,10 @@ td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; 
 @keyframes slide-in { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes slide-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes bar-rise { from { transform: scaleY(0); } to { transform: none; } }
+/* Changement d'écran : une remontée de 6 px, assez pour marquer la bascule sans
+   retarder la lecture. */
+@keyframes page-enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 @media (max-width: 820px) {
   .profile-identity { display: none; }

@@ -17,6 +17,7 @@ import { NotificationBell } from './NotificationBell'
 import { ThemeToggle } from './ThemeToggle'
 import { useSession } from './SessionContext'
 import { useWorkspace } from './WorkspaceContext'
+import { useMediaQuery } from '../lib/useMediaQuery'
 import { visibleNavigation } from './navigation'
 import type { ScreenId } from './navigation'
 
@@ -34,6 +35,17 @@ const SCREENS: Record<ScreenId, (props: ScreenProps) => React.JSX.Element> = {
   users: UsersPage,
 }
 
+/** Le pli de la barre est un confort propre au poste de travail, pas une donnée métier. */
+const SIDEBAR_KEY = 'mna.menu-reduit'
+
+function readFoldPreference(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) === '1'
+  } catch {
+    return false // navigation privée ou stockage refusé : le menu s'ouvre déployé.
+  }
+}
+
 export function AppShell() {
   const { user, logout } = useSession()
   const workspace = useWorkspace()
@@ -42,14 +54,32 @@ export function AppShell() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [focusSheetId, setFocusSheetId] = useState<string | null>(null)
 
+  // En dessous de 1180 px la barre est réduite d'office : le choix ne revient plus
+  // à l'utilisateur, et le bouton s'efface plutôt que de mentir sur son effet.
+  const imposed = useMediaQuery('(max-width: 1180px)')
+  const [folded, setFolded] = useState(readFoldPreference)
+  const reduced = imposed || folded
+
+  function toggleFold() {
+    setFolded(previous => {
+      const next = !previous
+      try {
+        localStorage.setItem(SIDEBAR_KEY, next ? '1' : '0')
+      } catch {
+        // Le pli reste valable pour la session en cours, simplement non mémorisé.
+      }
+      return next
+    })
+  }
+
   const active = entries.find(entry => entry.id === screen) ?? entries[0]
   const Screen = active ? SCREENS[active.id] : null
   const groups = [...new Set(entries.map(entry => entry.group))]
 
   return (
-    <div className="app-shell">
+    <div className={reduced ? 'app-shell sidebar-reduced' : 'app-shell'}>
       <aside className="sidebar">
-        <div className="brand">
+        <div className="brand" title="Mégisserie North Africa">
           <BrandMark size={38} />
           <div className="brand-name">
             <span className="eyebrow">LeatherFactory ERP</span>
@@ -79,9 +109,22 @@ export function AppShell() {
           ))}
         </nav>
 
-        <div className="sidebar-footer session-line">
-          <span className="eyebrow">Session</span>
-          <small>{user.roleLabel}</small>
+        <div className="sidebar-footer">
+          {!imposed && (
+            <button
+              type="button" className="sidebar-fold"
+              onClick={toggleFold}
+              aria-expanded={!reduced}
+              aria-label={reduced ? 'Déployer le menu' : 'Réduire le menu'}
+              title={reduced ? 'Déployer le menu' : 'Réduire le menu'}
+            >
+              <Icon name="chevron" size={16} />
+            </button>
+          )}
+          <div className="session-line">
+            <span className="eyebrow">Session</span>
+            <small>{user.roleLabel}</small>
+          </div>
         </div>
       </aside>
 
@@ -119,7 +162,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="page">
+        <main className="page" key={active?.id}>
           {active && <p className="muted" style={{ fontSize: 13 }}>{active.description}</p>}
           {workspace.error && <ErrorBanner message={workspace.error} />}
           {Screen && <Screen focusSheetId={focusSheetId} onFocusHandled={() => setFocusSheetId(null)} />}

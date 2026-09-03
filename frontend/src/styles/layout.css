@@ -5,6 +5,7 @@
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   background: var(--bg);
+  transition: grid-template-columns var(--motion) var(--ease-out);
 }
 
 /* ---------- Barre latérale ---------- */
@@ -19,9 +20,19 @@
   padding: 20px 14px;
   background: var(--surface);
   border-right: 1px solid var(--border);
+  /* Pendant le pli, la colonne se resserre plus vite que son contenu ne se réorganise :
+     le débord est coupé net plutôt que de déborder sur la page. */
+  overflow: hidden;
+  transition:
+    padding var(--motion) var(--ease-out),
+    background-color var(--motion) var(--ease),
+    border-color var(--motion) var(--ease);
 }
 
-.brand { display: flex; align-items: center; gap: 12px; padding: 4px 8px; }
+.brand {
+  display: flex; align-items: center; gap: 12px; padding: 4px 8px;
+  transition: padding var(--motion) var(--ease-out);
+}
 /* Le symbole est un SVG qui porte son propre fond et ses coins arrondis (rx 15 sur
    une boîte de 64, soit 23.4 %) : la règle ne gère plus que l'ombre portée. */
 .brand-mark {
@@ -30,7 +41,10 @@
   border-radius: 23.4%;
   box-shadow: var(--shadow-sm);
 }
-.brand-name { display: grid; min-width: 0; }
+/* Largeur figée : sans elle, la raison sociale se remettrait en page à chaque image
+   pendant que la colonne se resserre. Ici elle garde ses deux lignes et se fait
+   simplement rogner par la barre. */
+.brand-name { display: grid; flex: 0 0 160px; }
 /* « Mégisserie North Africa » passe sur deux lignes dans la barre : interligne resserré
    pour que la raison sociale reste un bloc, aligné sur la hauteur du symbole. */
 .brand-name strong {
@@ -54,11 +68,15 @@
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-size: 13px; font-weight: 600;
-  text-align: left;
-  transition: background 0.15s ease, color 0.15s ease;
+  text-align: left; white-space: nowrap;
+  transition:
+    background var(--motion-fast) var(--ease),
+    color var(--motion-fast) var(--ease),
+    padding var(--motion) var(--ease-out);
 }
-.nav-item svg { flex: 0 0 18px; color: var(--text-subtle); transition: color 0.15s ease; }
+.nav-item svg { flex: 0 0 18px; color: var(--text-subtle); transition: color var(--motion-fast) var(--ease); }
 .nav-item:hover { background: var(--surface-muted); color: var(--text-strong); }
+.nav-item:active { background: var(--surface-inset); }
 .nav-item.active { background: var(--brand-soft); color: var(--brand-strong); }
 .nav-item.active svg { color: var(--brand); }
 
@@ -69,6 +87,59 @@
   border-top: 1px solid var(--border);
 }
 .sidebar-footer small { color: var(--text-subtle); font-size: 11px; }
+.session-line { display: grid; gap: 2px; }
+
+/* Bouton de pli : une icône seule, sans libellé. Le chevron pointe vers le mouvement
+   à venir — vers la gauche pour refermer, vers la droite pour rouvrir. */
+.sidebar-fold {
+  justify-self: end;
+  display: grid; place-items: center;
+  width: 32px; height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--text-subtle);
+  transition: background var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
+}
+.sidebar-fold:hover { background: var(--surface-muted); color: var(--text-strong); }
+.sidebar-fold svg { transform: rotate(90deg); transition: transform var(--motion) var(--ease-out); }
+.sidebar-reduced .sidebar-fold { justify-self: center; }
+.sidebar-reduced .sidebar-fold svg { transform: rotate(-90deg); }
+
+/* ---------- Barre réduite ---------- */
+
+/* Un seul état, deux déclencheurs : le bouton, ou un écran trop étroit pour les
+   libellés. AppShell pose la classe dans les deux cas — la présentation réduite
+   n'est donc décrite qu'ici, et non redite dans un @media. */
+
+.app-shell.sidebar-reduced { grid-template-columns: var(--sidebar-width-compact) minmax(0, 1fr); }
+.sidebar-reduced .sidebar { padding: 18px 10px; align-items: center; }
+.sidebar-reduced .brand { padding: 4px 0; }
+.sidebar-reduced .nav-item { justify-content: center; padding: 11px; }
+.sidebar-reduced .sidebar-footer { padding: 12px 0 0; }
+
+/* Les libellés s'effacent avant de quitter la mise en page : `allow-discrete` retient
+   le passage en `display: none` jusqu'à la fin du fondu. Les navigateurs qui l'ignorent
+   retrouvent la bascule instantanée, sans rien casser. */
+.brand-name, .nav-label, .session-line {
+  opacity: 1;
+  transition: opacity var(--motion-fast) var(--ease), display var(--motion-fast) allow-discrete;
+}
+@starting-style {
+  .brand-name, .nav-label, .session-line { opacity: 0; }
+}
+.sidebar-reduced .brand-name,
+.sidebar-reduced .nav-label,
+.sidebar-reduced .session-line { display: none; opacity: 0; }
+
+/* L'intitulé de groupe cède la place à un filet : les trois familles du menu restent
+   distinctes sans une seule écriture. */
+.sidebar-reduced .nav-group-label {
+  height: 1px; padding: 0; margin: 12px 6px 10px;
+  background: var(--border);
+  font-size: 0; overflow: hidden;
+}
+/* Le premier intitulé ne sépare rien : réduit, il disparaît au lieu de poser un
+   filet sous le logo. */
+.sidebar-reduced .nav-group-label:first-child { display: none; }
 
 /* ---------- Contenu ---------- */
 
@@ -86,36 +157,41 @@
 .topbar-title { display: grid; gap: 2px; min-width: 0; }
 .topbar-actions { display: flex; align-items: center; gap: 8px; }
 
-.page { padding: 24px var(--page-gutter) 56px; display: grid; gap: 18px; align-content: start; }
+/* AppShell remonte l'identifiant de l'écran en clé : React remplace le nœud, et
+   l'animation rejoue à chaque changement de page. */
+.page {
+  padding: 24px var(--page-gutter) 56px;
+  display: grid; gap: 18px; align-content: start;
+  animation: page-enter var(--motion) var(--ease-out);
+}
 
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .grid-aside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: start; }
 
+/* En dessous de 1180 px, seule la mise en page du contenu change : la barre, elle, est
+   déjà réduite par la classe qu'AppShell pose sur la même media query. */
 @media (max-width: 1180px) {
-  .app-shell { grid-template-columns: var(--sidebar-width-compact) minmax(0, 1fr); }
-  .sidebar { padding: 18px 10px; align-items: center; }
-  .brand-name, .sidebar-footer .session-line, .nav-group-label { display: none; }
-  .nav-item { justify-content: center; padding: 11px; }
-  .nav-item .nav-label { display: none; }
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-3, .grid-aside { grid-template-columns: minmax(0, 1fr); }
   :root { --page-gutter: 22px; }
 }
 
+/* La barre latérale devient une barre du bas : les sélecteurs reprennent la
+   spécificité des règles de l'état réduit, qui s'applique aussi à cette largeur. */
 @media (max-width: 820px) {
-  .app-shell { grid-template-columns: minmax(0, 1fr); }
-  .sidebar {
+  .app-shell, .app-shell.sidebar-reduced { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .sidebar {
     position: fixed; inset: auto 0 0 0; top: auto;
     height: auto; flex-direction: row; align-items: center; gap: 4px;
     padding: 6px 8px;
     border-right: none; border-top: 1px solid var(--border);
     z-index: 30;
   }
-  .brand, .sidebar-footer { display: none; }
+  .app-shell .brand, .app-shell .sidebar-footer, .app-shell .nav-group-label { display: none; }
   .sidebar-nav { display: flex; width: 100%; gap: 4px; overflow-x: auto; }
-  .nav-item { flex: 1 1 0; min-width: 0; padding: 10px 6px; }
+  .app-shell .nav-item { flex: 1 1 0; min-width: 0; padding: 10px 6px; }
   .main-column { padding-bottom: 64px; }
   .grid-2 { grid-template-columns: minmax(0, 1fr); }
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

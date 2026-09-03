@@ -60,6 +60,18 @@
   --sidebar-width-compact: 76px;
   --topbar-height: 68px;
   --page-gutter: 32px;
+
+  /* Mouvement. Un ERP se manipule à la journée : l'animation doit confirmer le geste,
+     jamais le faire attendre. Trois durées suffisent, et rien ne dépasse un quart de
+     seconde. `base.css` les neutralise si le système demande moins de mouvement. */
+  --motion-fast: 110ms;   /* survol, focus, changement de couleur */
+  --motion: 170ms;        /* apparition d'un panneau, pli du menu */
+  --motion-slow: 240ms;   /* tiroir latéral, superposition plein écran */
+
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Décélération franche : l'élément arrive vite puis se pose, ce qui donne
+     l'impression de rapidité sans couper le mouvement. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Trois états de thème : "auto" suit le système, sinon data-theme tranche.
